@@ -21,6 +21,9 @@ class _FontBundle {
   factory _FontBundle.fromFamily(ResumeFontFamily family) {
     switch (family) {
       case ResumeFontFamily.serif:
+      case ResumeFontFamily.georgia:
+      case ResumeFontFamily.garamond:
+      case ResumeFontFamily.cambria:
         return _FontBundle(
           regular: pw.Font.times(),
           bold: pw.Font.timesBold(),
@@ -35,6 +38,12 @@ class _FontBundle {
           boldItalic: pw.Font.courierBoldOblique(),
         );
       case ResumeFontFamily.sans:
+      case ResumeFontFamily.calibri:
+      case ResumeFontFamily.arial:
+      case ResumeFontFamily.verdana:
+      case ResumeFontFamily.trebuchet:
+      case ResumeFontFamily.inter:
+      case ResumeFontFamily.pairedSerifSans:
         return _FontBundle(
           regular: pw.Font.helvetica(),
           bold: pw.Font.helveticaBold(),
@@ -42,6 +51,32 @@ class _FontBundle {
           boldItalic: pw.Font.helveticaBoldOblique(),
         );
     }
+  }
+
+  pw.Font getHeadingFont(ResumeFontFamily family, bool isBold) {
+    if (family == ResumeFontFamily.pairedSerifSans ||
+        family == ResumeFontFamily.serif ||
+        family == ResumeFontFamily.georgia ||
+        family == ResumeFontFamily.garamond ||
+        family == ResumeFontFamily.cambria) {
+      return isBold ? pw.Font.timesBold() : pw.Font.times();
+    }
+    return isBold ? bold : regular;
+  }
+
+  double headingTracking(ResumeFontFamily family, String tplId) {
+    if (family == ResumeFontFamily.verdana) return 1.4;
+    if (family == ResumeFontFamily.inter || family == ResumeFontFamily.calibri) return 0.9;
+    if (family == ResumeFontFamily.garamond) return 1.1;
+    if (family == ResumeFontFamily.trebuchet) return 1.0;
+    return tplId == 'nordic' ? 1.5 : 0.8;
+  }
+
+  double extraLineLeading(ResumeFontFamily family) {
+    if (family == ResumeFontFamily.verdana) return 1.0;
+    if (family == ResumeFontFamily.georgia || family == ResumeFontFamily.garamond) return 0.6;
+    if (family == ResumeFontFamily.inter) return 0.4;
+    return 0.0;
   }
 }
 
@@ -80,8 +115,12 @@ class PdfGeneratorService {
     final style = doc.style;
     final fonts = _FontBundle.fromFamily(style.fontFamily);
     final accent = PdfColor.fromInt(style.accentColorValue);
-    final ink = PdfColor.fromInt(0xFF111827);
-    final muted = PdfColor.fromInt(0xFF4B5563);
+    final ink = style.bodyColorValue != null
+        ? PdfColor.fromInt(style.bodyColorValue!)
+        : PdfColor.fromInt(0xFF111827);
+    final subColor = style.subheadingColorValue != null
+        ? PdfColor.fromInt(style.subheadingColorValue!)
+        : PdfColor.fromInt(0xFF4B5563);
     final border = PdfColor.fromInt(0xFFD1D5DB);
     final baseSize = style.baseFontSize.clamp(7.5, 12.5);
     final pageFormat = _pageFormat(style.paperSize);
@@ -115,7 +154,7 @@ class PdfGeneratorService {
           pageFormat: pageFormat,
           margin: margin,
           build: (context) {
-            final header = _buildHeader(doc, fonts, accent, ink, muted, border, baseSize, tplId);
+            final header = _buildHeader(doc, fonts, accent, ink, subColor, border, baseSize, tplId);
             final sideTypes = <SectionType>{
               SectionType.skills,
               SectionType.education,
@@ -134,11 +173,11 @@ class PdfGeneratorService {
 
             final mainWidgets = <pw.Widget>[
               for (final meta in mainSections)
-                ..._buildSection(doc, meta, fonts, accent, ink, muted, border, baseSize, tplId),
+                ..._buildSection(doc, meta, fonts, accent, ink, subColor, border, baseSize, tplId),
             ];
             final sideWidgets = <pw.Widget>[
               for (final meta in sideSections)
-                ..._buildSection(doc, meta, fonts, accent, ink, muted, border, baseSize * 0.96, tplId),
+                ..._buildSection(doc, meta, fonts, accent, ink, subColor, border, baseSize * 0.96, tplId),
             ];
 
             final sideBox = pw.Partition(
@@ -218,12 +257,12 @@ class PdfGeneratorService {
         margin: margin,
         build: (context) {
           final widgets = <pw.Widget>[
-            _buildHeader(doc, fonts, accent, ink, muted, border, baseSize, tplId),
+            _buildHeader(doc, fonts, accent, ink, subColor, border, baseSize, tplId),
             pw.SizedBox(height: style.sectionSpacing * 0.9),
           ];
           for (final meta in effectiveOrder) {
             widgets.addAll(
-              _buildSection(doc, meta, fonts, accent, ink, muted, border, baseSize, tplId),
+              _buildSection(doc, meta, fonts, accent, ink, subColor, border, baseSize, tplId),
             );
           }
           return widgets;
@@ -329,7 +368,7 @@ class PdfGeneratorService {
             style: pw.TextStyle(
               font: fonts.bold,
               fontSize: nameSize,
-              color: ink,
+              color: doc.style.nameColorValue != null ? PdfColor.fromInt(doc.style.nameColorValue!) : ink,
               letterSpacing: tplId == 'harvard' ? 0.4 : 0.9,
             ),
           ),
@@ -374,7 +413,7 @@ class PdfGeneratorService {
                   children: [
                     pw.Text(
                       name,
-                      style: pw.TextStyle(font: fonts.bold, fontSize: nameSize, color: ink),
+                      style: pw.TextStyle(font: fonts.bold, fontSize: nameSize, color: doc.style.nameColorValue != null ? PdfColor.fromInt(doc.style.nameColorValue!) : ink),
                     ),
                     if (headline.isNotEmpty)
                       pw.Text(
@@ -418,7 +457,7 @@ class PdfGeneratorService {
           children: [
             pw.Text(
               name,
-              style: pw.TextStyle(font: fonts.bold, fontSize: nameSize, color: ink),
+              style: pw.TextStyle(font: fonts.bold, fontSize: nameSize, color: doc.style.nameColorValue != null ? PdfColor.fromInt(doc.style.nameColorValue!) : ink),
             ),
             if (headline.isNotEmpty) ...[
               pw.SizedBox(height: 2),
@@ -448,7 +487,7 @@ class PdfGeneratorService {
           style: pw.TextStyle(
             font: fonts.bold,
             fontSize: nameSize,
-            color: (tplId == 'modernMinimal' || tplId == 'techSwe' || tplId == 'healthcare') ? accent : ink,
+            color: doc.style.nameColorValue != null ? PdfColor.fromInt(doc.style.nameColorValue!) : ((tplId == 'modernMinimal' || tplId == 'techSwe' || tplId == 'healthcare') ? accent : ink),
             letterSpacing: tplId == 'nordic' ? 1.8 : 0.2,
           ),
         ),
@@ -489,21 +528,27 @@ class PdfGeneratorService {
     double baseSize,
     String tplId,
   ) {
-    final text = _safe(style.uppercaseHeadings ? rawTitle.toUpperCase() : rawTitle);
+    final text = _safe(style.effectiveUppercaseHeadings ? rawTitle.toUpperCase() : rawTitle);
+    final headingColor = style.headingColorValue != null
+        ? PdfColor.fromInt(style.headingColorValue!)
+        : ((tplId == 'classic' || tplId == 'harvard') ? ink : accent);
     final headingStyle = pw.TextStyle(
-      font: fonts.bold,
-      fontSize: baseSize + 0.6,
-      color: (tplId == 'classic' || tplId == 'harvard') ? ink : accent,
-      letterSpacing: tplId == 'nordic' ? 1.5 : 0.8,
+      font: fonts.getHeadingFont(style.fontFamily, style.effectiveBoldHeadings),
+      fontSize: (baseSize + style.headingSizeOffset).clamp(7.5, 18.0),
+      color: headingColor,
+      letterSpacing: fonts.headingTracking(style.fontFamily, tplId),
     );
+    final divWidth = style.dividerThickness.clamp(0.3, 2.5);
 
     if (tplId == 'editorial') {
       return pw.Container(
         margin: const pw.EdgeInsets.only(bottom: 5),
         padding: const pw.EdgeInsets.only(left: 6),
-        decoration: pw.BoxDecoration(
-          border: pw.Border(left: pw.BorderSide(color: accent, width: 2.2)),
-        ),
+        decoration: style.effectiveShowDividers
+            ? pw.BoxDecoration(
+                border: pw.Border(left: pw.BorderSide(color: accent, width: (divWidth * 2.2).clamp(1.2, 4.0))),
+              )
+            : null,
         child: pw.Text(text, style: headingStyle),
       );
     }
@@ -515,7 +560,9 @@ class PdfGeneratorService {
         padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 2.5),
         decoration: pw.BoxDecoration(
           color: _tint(accent, 0.92),
-          border: pw.Border(bottom: pw.BorderSide(color: accent, width: 0.8)),
+          border: style.effectiveShowDividers
+              ? pw.Border(bottom: pw.BorderSide(color: accent, width: divWidth))
+              : null,
         ),
         child: pw.Text(text, style: headingStyle),
       );
@@ -525,19 +572,28 @@ class PdfGeneratorService {
       width: double.infinity,
       margin: const pw.EdgeInsets.only(bottom: 4.5),
       padding: const pw.EdgeInsets.only(bottom: 2),
-      decoration: pw.BoxDecoration(
-        border: pw.Border(
-          bottom: pw.BorderSide(
-            color: (tplId == 'nordic' || tplId == 'classic') ? border : accent,
-            width: tplId == 'harvard' ? 0.9 : 0.7,
-          ),
-        ),
-      ),
+      decoration: style.effectiveShowDividers
+          ? pw.BoxDecoration(
+              border: pw.Border(
+                bottom: pw.BorderSide(
+                  color: (tplId == 'nordic' || tplId == 'classic') ? border : accent,
+                  width: divWidth,
+                ),
+              ),
+            )
+          : null,
       child: pw.Text(text, style: headingStyle),
     );
   }
 
-  pw.Widget _bulletRow(String text, double baseSize, double lineHeight, PdfColor ink, PdfColor accent) {
+  pw.Widget _bulletRow(
+    String text,
+    double baseSize,
+    double lineHeight,
+    PdfColor ink,
+    PdfColor accent, {
+    pw.Font? font,
+  }) {
     return pw.Padding(
       padding: const pw.EdgeInsets.only(top: 1.8, left: 2),
       child: pw.Row(
@@ -552,7 +608,7 @@ class PdfGeneratorService {
           pw.Expanded(
             child: pw.Text(
               _safe(text.trim()),
-              style: pw.TextStyle(fontSize: baseSize, color: ink, lineSpacing: lineHeight),
+              style: pw.TextStyle(font: font, fontSize: baseSize, color: ink, lineSpacing: lineHeight),
             ),
           ),
         ],
@@ -566,6 +622,7 @@ class PdfGeneratorService {
     String dateText,
     String location,
     _FontBundle fonts,
+    ResumeStyle style,
     PdfColor ink,
     PdfColor muted,
     double baseSize,
@@ -575,6 +632,15 @@ class PdfGeneratorService {
     final safeSub = _safe(subtitle);
     final safeDate = _safe(dateText);
     final safeLoc = _safe(location);
+
+    final titleColor = style.subheadingColorValue != null
+        ? PdfColor.fromInt(style.subheadingColorValue!)
+        : ink;
+    final titleFont = style.effectiveBoldSubheadings ? fonts.bold : fonts.regular;
+    final subFont = style.effectiveItalicSubheadings
+        ? (style.effectiveBoldBodyText ? fonts.boldItalic : fonts.italic)
+        : (style.effectiveBoldBodyText ? fonts.bold : fonts.regular);
+    final titleSize = (baseSize + style.subheadingSizeOffset).clamp(7.0, 16.0);
 
     if (tplId == 'timeline') {
       return pw.Row(
@@ -588,7 +654,7 @@ class PdfGeneratorService {
                 if (safeDate.isNotEmpty)
                   pw.Text(
                     safeDate,
-                    style: pw.TextStyle(font: fonts.bold, fontSize: baseSize - 0.8, color: muted),
+                    style: pw.TextStyle(font: titleFont, fontSize: baseSize - 0.8, color: muted),
                   ),
                 if (safeLoc.isNotEmpty)
                   pw.Text(
@@ -603,9 +669,9 @@ class PdfGeneratorService {
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                pw.Text(safeTitle, style: pw.TextStyle(font: fonts.bold, fontSize: baseSize + 0.4, color: ink)),
+                pw.Text(safeTitle, style: pw.TextStyle(font: titleFont, fontSize: titleSize, color: titleColor)),
                 if (safeSub.isNotEmpty)
-                  pw.Text(safeSub, style: pw.TextStyle(font: fonts.italic, fontSize: baseSize - 0.2, color: muted)),
+                  pw.Text(safeSub, style: pw.TextStyle(font: subFont, fontSize: baseSize - 0.2, color: muted)),
               ],
             ),
           ),
@@ -623,14 +689,14 @@ class PdfGeneratorService {
             pw.Expanded(
               child: pw.Text(
                 safeTitle,
-                style: pw.TextStyle(font: fonts.bold, fontSize: baseSize + 0.4, color: ink),
+                style: pw.TextStyle(font: titleFont, fontSize: titleSize, color: titleColor),
               ),
             ),
             if (safeDate.isNotEmpty) ...[
               pw.SizedBox(width: 8),
               pw.Text(
                 safeDate,
-                style: pw.TextStyle(font: fonts.bold, fontSize: baseSize - 0.6, color: muted),
+                style: pw.TextStyle(font: titleFont, fontSize: baseSize - 0.6, color: muted),
               ),
             ],
           ],
@@ -643,7 +709,7 @@ class PdfGeneratorService {
               pw.Expanded(
                 child: pw.Text(
                   safeSub,
-                  style: pw.TextStyle(font: fonts.italic, fontSize: baseSize - 0.2, color: muted),
+                  style: pw.TextStyle(font: subFont, fontSize: baseSize - 0.2, color: muted),
                 ),
               ),
               if (safeLoc.isNotEmpty) ...[
@@ -672,9 +738,13 @@ class PdfGeneratorService {
   ) {
     final style = doc.style;
     final df = style.dateFormat;
-    final lineSpacing = ((style.lineHeight - 1.0) * baseSize).clamp(0.5, 6.0);
+    final lineSpacing = (((style.lineHeight - 1.0) * baseSize) + fonts.extraLineLeading(style.fontFamily)).clamp(0.5, 8.0);
     final gap = style.sectionSpacing.clamp(4.0, 22.0);
+    final bodyFont = style.effectiveBoldBodyText ? fonts.bold : fonts.regular;
     final out = <pw.Widget>[];
+
+    pw.Widget bullet(String text, double sz) =>
+        _bulletRow(text, sz, lineSpacing, ink, accent, font: bodyFont);
 
     void addHeading() {
       out.add(_buildSectionHeading(meta.title, style, fonts, accent, ink, border, baseSize, tplId));
@@ -686,7 +756,7 @@ class PdfGeneratorService {
         addHeading();
         final summaryText = pw.Text(
           _safe(doc.summary.trim()),
-          style: pw.TextStyle(fontSize: baseSize, color: ink, lineSpacing: lineSpacing),
+          style: pw.TextStyle(font: bodyFont, fontSize: baseSize, color: ink, lineSpacing: lineSpacing),
         );
         if (tplId == 'consultant') {
           out.add(
@@ -721,15 +791,15 @@ class PdfGeneratorService {
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
               if (role.isNotEmpty || company.isNotEmpty || loc.isNotEmpty || range.isNotEmpty)
-                _entryHeader(role, company, range, loc, fonts, ink, muted, baseSize, tplId),
+                _entryHeader(role, company, range, loc, fonts, style, ink, muted, baseSize, tplId),
               if (e.isVisible('bullets'))
                 for (final b in e.bullets.where((b) => b.trim().isNotEmpty))
                   tplId == 'timeline'
                       ? pw.Padding(
                           padding: const pw.EdgeInsets.only(left: 100),
-                          child: _bulletRow(b, baseSize, lineSpacing, ink, accent),
+                          child: bullet(b, baseSize),
                         )
-                      : _bulletRow(b, baseSize, lineSpacing, ink, accent),
+                      : bullet(b, baseSize),
               if (i < doc.experience.length - 1) pw.SizedBox(height: gap * 0.6),
             ],
           );
@@ -751,7 +821,7 @@ class PdfGeneratorService {
           final range = ed.isVisible('date') ? DateFormatter.formatRange(ed.startDate, ed.endDate, df) : '';
           if (inst.isNotEmpty || degree.isNotEmpty || loc.isNotEmpty || range.isNotEmpty) {
             out.add(
-              _entryHeader(inst, degree, range, loc, fonts, ink, muted, baseSize, tplId),
+              _entryHeader(inst, degree, range, loc, fonts, style, ink, muted, baseSize, tplId),
             );
           }
           if (ed.isVisible('gpa') && ed.gpa.trim().isNotEmpty) {
@@ -760,14 +830,14 @@ class PdfGeneratorService {
                 padding: const pw.EdgeInsets.only(top: 1.5),
                 child: pw.Text(
                   _safe('GPA: ${ed.gpa.trim()}'),
-                  style: pw.TextStyle(fontSize: baseSize - 0.3, color: muted),
+                  style: pw.TextStyle(font: bodyFont, fontSize: baseSize - 0.3, color: muted),
                 ),
               ),
             );
           }
           if (ed.isVisible('highlights')) {
             for (final h in ed.highlights.where((h) => h.trim().isNotEmpty)) {
-              out.add(_bulletRow(h, baseSize - 0.2, lineSpacing, ink, accent));
+              out.add(bullet(h, baseSize - 0.2));
             }
           }
           if (i < doc.education.length - 1) pw.SizedBox(height: gap * 0.5);
@@ -786,7 +856,7 @@ class PdfGeneratorService {
               padding: const pw.EdgeInsets.only(bottom: 2.5),
               child: pw.RichText(
                 text: pw.TextSpan(
-                  style: pw.TextStyle(fontSize: baseSize, color: ink, lineSpacing: lineSpacing),
+                  style: pw.TextStyle(font: bodyFont, fontSize: baseSize, color: ink, lineSpacing: lineSpacing),
                   children: [
                     if (g.isVisible('category') && g.category.trim().isNotEmpty)
                       pw.TextSpan(
@@ -816,11 +886,11 @@ class PdfGeneratorService {
             if (p.isVisible('link')) p.link,
           ].where((s) => s.trim().isNotEmpty).join(' | ');
           if (name.isNotEmpty || sub.isNotEmpty || range.isNotEmpty) {
-            out.add(_entryHeader(name, sub, range, '', fonts, ink, muted, baseSize, tplId));
+            out.add(_entryHeader(name, sub, range, '', fonts, style, ink, muted, baseSize, tplId));
           }
           if (p.isVisible('bullets')) {
             for (final b in p.bullets.where((b) => b.trim().isNotEmpty)) {
-              out.add(_bulletRow(b, baseSize, lineSpacing, ink, accent));
+              out.add(bullet(b, baseSize));
             }
           }
           if (i < doc.projects.length - 1) pw.SizedBox(height: gap * 0.5);
@@ -842,7 +912,7 @@ class PdfGeneratorService {
           out.add(
             pw.Padding(
               padding: const pw.EdgeInsets.only(bottom: 3),
-              child: _entryHeader(name, details, date, '', fonts, ink, muted, baseSize - 0.1, 'classic'),
+              child: _entryHeader(name, details, date, '', fonts, style, ink, muted, baseSize - 0.1, 'classic'),
             ),
           );
         }
@@ -857,7 +927,7 @@ class PdfGeneratorService {
           final issuer = a.isVisible('issuer') ? a.issuer : '';
           final date = a.isVisible('date') ? DateFormatter.format(a.date, df) : '';
           if (title.isNotEmpty || issuer.isNotEmpty || date.isNotEmpty) {
-            out.add(_entryHeader(title, issuer, date, '', fonts, ink, muted, baseSize, 'classic'));
+            out.add(_entryHeader(title, issuer, date, '', fonts, style, ink, muted, baseSize, 'classic'));
           }
           if (a.isVisible('description') && a.description.trim().isNotEmpty) {
             out.add(
@@ -865,7 +935,7 @@ class PdfGeneratorService {
                 padding: const pw.EdgeInsets.only(top: 1, bottom: 3),
                 child: pw.Text(
                   _safe(a.description.trim()),
-                  style: pw.TextStyle(fontSize: baseSize - 0.2, color: ink, lineSpacing: lineSpacing),
+                  style: pw.TextStyle(font: bodyFont, fontSize: baseSize - 0.2, color: ink, lineSpacing: lineSpacing),
                 ),
               ),
             );
@@ -914,7 +984,7 @@ class PdfGeneratorService {
           ].where((s) => s.trim().isNotEmpty).join(' | ');
           final date = pub.isVisible('date') ? DateFormatter.format(pub.date, df) : '';
           if (title.isNotEmpty || sub.isNotEmpty || date.isNotEmpty) {
-            out.add(_entryHeader(title, sub, date, '', fonts, ink, muted, baseSize, 'classic'));
+            out.add(_entryHeader(title, sub, date, '', fonts, style, ink, muted, baseSize, 'classic'));
           }
           if (pub.isVisible('summary') && pub.summary.trim().isNotEmpty) {
             out.add(
@@ -922,7 +992,7 @@ class PdfGeneratorService {
                 padding: const pw.EdgeInsets.only(top: 1, bottom: 3),
                 child: pw.Text(
                   _safe(pub.summary.trim()),
-                  style: pw.TextStyle(fontSize: baseSize - 0.2, color: ink, lineSpacing: lineSpacing),
+                  style: pw.TextStyle(font: bodyFont, fontSize: baseSize - 0.2, color: ink, lineSpacing: lineSpacing),
                 ),
               ),
             );
@@ -941,11 +1011,11 @@ class PdfGeneratorService {
           final loc = v.isVisible('location') ? v.location : '';
           final range = v.isVisible('date') ? DateFormatter.formatRange(v.startDate, v.endDate, df) : '';
           if (role.isNotEmpty || org.isNotEmpty || loc.isNotEmpty || range.isNotEmpty) {
-            out.add(_entryHeader(role, org, range, loc, fonts, ink, muted, baseSize, tplId));
+            out.add(_entryHeader(role, org, range, loc, fonts, style, ink, muted, baseSize, tplId));
           }
           if (v.isVisible('bullets')) {
             for (final b in v.bullets.where((b) => b.trim().isNotEmpty)) {
-              out.add(_bulletRow(b, baseSize, lineSpacing, ink, accent));
+              out.add(bullet(b, baseSize));
             }
           }
           if (i < doc.volunteer.length - 1) pw.SizedBox(height: gap * 0.5);
@@ -963,11 +1033,11 @@ class PdfGeneratorService {
           final sub = it.isVisible('subheading') ? it.subheading : '';
           final date = it.isVisible('date') ? DateFormatter.format(it.date, df) : '';
           if (heading.isNotEmpty || sub.isNotEmpty || date.isNotEmpty) {
-            out.add(_entryHeader(heading, sub, date, '', fonts, ink, muted, baseSize, 'classic'));
+            out.add(_entryHeader(heading, sub, date, '', fonts, style, ink, muted, baseSize, 'classic'));
           }
           if (it.isVisible('bullets')) {
             for (final b in it.bullets.where((b) => b.trim().isNotEmpty)) {
-              out.add(_bulletRow(b, baseSize, lineSpacing, ink, accent));
+              out.add(bullet(b, baseSize));
             }
           }
           if (i < cs.items.length - 1) pw.SizedBox(height: gap * 0.5);

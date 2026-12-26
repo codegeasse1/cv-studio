@@ -5,6 +5,7 @@ import 'package:printing/printing.dart';
 import '../../../../domain/models/resume_models.dart';
 import '../../../../domain/models/template_definition.dart';
 import '../../../../domain/use_cases/plain_text_exporter.dart';
+import '../../../core/widgets/glass_pill_bar.dart';
 import '../../studio/view_models/studio_view_model.dart';
 
 class PreviewView extends StatefulWidget {
@@ -44,45 +45,55 @@ class _PreviewViewState extends State<PreviewView> {
 
     return Column(
       children: [
-        // Top preview & export toolbar
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: theme.brightness == Brightness.dark ? const Color(0xFF111827) : Colors.white,
-            border: Border(
-              bottom: BorderSide(
-                color: theme.brightness == Brightness.dark ? const Color(0xFF1F2937) : const Color(0xFFE2E8F0),
-              ),
-            ),
-          ),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            alignment: WrapAlignment.spaceBetween,
+        // Sleek floating glassy switcher + export bar
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+          child: Column(
             children: [
-              SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: false, icon: Icon(Icons.picture_as_pdf_outlined, size: 16), label: Text('PDF')),
-                  ButtonSegment(value: true, icon: Icon(Icons.text_snippet_outlined, size: 16), label: Text('ATS Text')),
-                ],
-                selected: {_showAtsText},
-                onSelectionChanged: (s) => setState(() => _showAtsText = s.first),
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 460),
+                  child: GlassSegmentedTabs(
+                    selectedIndex: _showAtsText ? 1 : 0,
+                    onChanged: (i) => setState(() => _showAtsText = i == 1),
+                    items: const [
+                      GlassTabItem(icon: Icons.picture_as_pdf_rounded, label: 'PDF'),
+                      GlassTabItem(icon: Icons.text_snippet_rounded, label: 'ATS Text'),
+                    ],
+                  ),
+                ),
               ),
-              Text(
-                '${tpl.name} · ${doc.style.paperSize.shortLabel}',
-                style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-              ),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
+              const SizedBox(height: 10),
+              Row(
                 children: [
+                  Expanded(
+                    child: Text(
+                      '${tpl.name} · ${doc.style.paperSize.shortLabel}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                   FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      shape: const StadiumBorder(),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      minimumSize: const Size(0, 36),
+                    ),
                     onPressed: _busy ? null : () => _runExport(widget.viewModel.shareActivePdf, 'PDF export'),
                     icon: const Icon(Icons.download_outlined, size: 16),
                     label: const Text('PDF'),
                   ),
+                  const SizedBox(width: 6),
                   FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      shape: const StadiumBorder(),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      minimumSize: const Size(0, 36),
+                    ),
                     onPressed: _busy ? null : () => _runExport(widget.viewModel.shareActiveDocx, 'DOCX export'),
                     icon: const Icon(Icons.description_outlined, size: 16),
                     label: const Text('DOCX'),
@@ -116,18 +127,24 @@ class _PreviewViewState extends State<PreviewView> {
         Expanded(
           child: _showAtsText
               ? _AtsPlainTextPanel(text: atsText)
-              : PdfPreview(
-                  key: ValueKey('pdf_${doc.id}_${doc.updatedAt.millisecondsSinceEpoch}_${doc.style.templateId}'),
-                  useActions: false,
-                  allowPrinting: true,
-                  allowSharing: true,
-                  canChangeOrientation: false,
-                  canChangePageFormat: false,
-                  canDebug: false,
-                  initialPageFormat: isLetter ? PdfPageFormat.letter : PdfPageFormat.a4,
-                  pdfFileName: '${doc.title}.pdf',
-                  build: (format) => widget.viewModel.pdfService.generateResumePdf(doc),
-                  loadingWidget: const Center(child: CircularProgressIndicator()),
+              : Padding(
+                  padding: const EdgeInsets.only(bottom: 84),
+                  child: PdfPreview(
+                    key: ValueKey('pdf_${doc.id}_${doc.updatedAt.millisecondsSinceEpoch}_${doc.style.templateId}'),
+                    useActions: false,
+                    allowPrinting: true,
+                    allowSharing: true,
+                    canChangeOrientation: false,
+                    canChangePageFormat: false,
+                    canDebug: false,
+                    scrollViewDecoration: BoxDecoration(
+                      color: theme.scaffoldBackgroundColor,
+                    ),
+                    initialPageFormat: isLetter ? PdfPageFormat.letter : PdfPageFormat.a4,
+                    pdfFileName: '${doc.title}.pdf',
+                    build: (format) => widget.viewModel.pdfService.generateResumePdf(doc),
+                    loadingWidget: const Center(child: CircularProgressIndicator()),
+                  ),
                 ),
         ),
       ],
@@ -144,7 +161,7 @@ class _AtsPlainTextPanel extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 108),
       children: [
         Center(
           child: ConstrainedBox(

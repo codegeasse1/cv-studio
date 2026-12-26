@@ -31,7 +31,7 @@ class DocumentsView extends StatelessWidget {
     final resumes = viewModel.resumes;
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 108),
       children: [
         Center(
           child: ConstrainedBox(

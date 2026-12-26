@@ -42,7 +42,7 @@ class _AtsCheckerViewState extends State<AtsCheckerView> {
     final scoreColor = _scoreColor(report.overallScore);
 
     return ListView(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 108),
       children: [
         Center(
           child: ConstrainedBox(
@@ -341,7 +341,7 @@ class _AtsCheckerViewState extends State<AtsCheckerView> {
                       ],
                     ),
                   ),
-                const SizedBox(height: 36),
+                const SizedBox(height: 4),
               ],
             ),
           ),

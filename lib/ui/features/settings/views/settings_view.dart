@@ -81,7 +81,7 @@ class _SettingsViewState extends State<SettingsView> {
     final vm = widget.viewModel;
 
     return ListView(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 108),
       children: [
         Center(
           child: ConstrainedBox(
@@ -267,7 +267,7 @@ class _SettingsViewState extends State<SettingsView> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 36),
+                const SizedBox(height: 4),
               ],
             ),
           ),

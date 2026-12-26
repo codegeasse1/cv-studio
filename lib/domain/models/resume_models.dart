@@ -48,19 +48,82 @@ extension SectionTypeX on SectionType {
   }
 }
 
-enum ResumeFontFamily { sans, serif, mono }
+enum ResumeFontFamily {
+  sans,
+  calibri,
+  arial,
+  verdana,
+  trebuchet,
+  inter,
+  serif,
+  georgia,
+  garamond,
+  cambria,
+  pairedSerifSans,
+  mono,
+}
 
 extension ResumeFontFamilyX on ResumeFontFamily {
   String get label {
     switch (this) {
       case ResumeFontFamily.sans:
-        return 'Sans (Helvetica)';
+        return 'ATS Friendly · Helvetica (Clean Sans)';
+      case ResumeFontFamily.calibri:
+        return 'ATS Friendly · Calibri (Modern Sans)';
+      case ResumeFontFamily.arial:
+        return 'ATS Friendly · Arial (Classic Sans)';
+      case ResumeFontFamily.verdana:
+        return 'ATS Friendly · Verdana (Wide Readable)';
+      case ResumeFontFamily.trebuchet:
+        return 'ATS Friendly · Trebuchet MS (Crisp Sans)';
+      case ResumeFontFamily.inter:
+        return 'ATS Friendly · Inter / Swiss Sans';
       case ResumeFontFamily.serif:
-        return 'Serif (Times)';
+        return 'ATS Friendly · Times New Roman (Academic)';
+      case ResumeFontFamily.georgia:
+        return 'ATS Friendly · Georgia (Executive Serif)';
+      case ResumeFontFamily.garamond:
+        return 'ATS Friendly · Garamond (Editorial Serif)';
+      case ResumeFontFamily.cambria:
+        return 'ATS Friendly · Cambria (Corporate Serif)';
+      case ResumeFontFamily.pairedSerifSans:
+        return 'ATS Friendly · Serif Headings + Sans Body';
       case ResumeFontFamily.mono:
-        return 'Mono (Courier)';
+        return 'ATS Friendly · Courier New (Tech Mono)';
     }
   }
+
+  String get docxFontName {
+    switch (this) {
+      case ResumeFontFamily.sans:
+        return 'Helvetica';
+      case ResumeFontFamily.calibri:
+        return 'Calibri';
+      case ResumeFontFamily.arial:
+        return 'Arial';
+      case ResumeFontFamily.verdana:
+        return 'Verdana';
+      case ResumeFontFamily.trebuchet:
+        return 'Trebuchet MS';
+      case ResumeFontFamily.inter:
+        return 'Inter';
+      case ResumeFontFamily.serif:
+        return 'Times New Roman';
+      case ResumeFontFamily.georgia:
+        return 'Georgia';
+      case ResumeFontFamily.garamond:
+        return 'Garamond';
+      case ResumeFontFamily.cambria:
+        return 'Cambria';
+      case ResumeFontFamily.pairedSerifSans:
+        return 'Calibri';
+      case ResumeFontFamily.mono:
+        return 'Courier New';
+    }
+  }
+
+  String get docxHeadingFontName =>
+      this == ResumeFontFamily.pairedSerifSans ? 'Georgia' : docxFontName;
 
   static ResumeFontFamily fromName(String? value) {
     for (final f in ResumeFontFamily.values) {
@@ -943,9 +1006,21 @@ class ResumeStyle {
   final double marginVertical;
   final double sectionSpacing;
   final int accentColorValue;
+  final int? nameColorValue;
+  final int? headingColorValue;
+  final int? subheadingColorValue;
+  final int? bodyColorValue;
+  final bool? boldHeadings;
+  final bool? boldSubheadings;
+  final bool? italicSubheadings;
+  final bool? boldBodyText;
+  final double headingSizeOffset;
+  final double subheadingSizeOffset;
+  final bool? showDividers;
+  final double dividerThickness;
   final ResumePaperSize paperSize;
   final ResumeDateFormat dateFormat;
-  final bool uppercaseHeadings;
+  final bool? uppercaseHeadings;
 
   const ResumeStyle({
     this.templateId = 'modernMinimal',
@@ -956,10 +1031,53 @@ class ResumeStyle {
     this.marginVertical = 32,
     this.sectionSpacing = 12,
     this.accentColorValue = 0xFF1E3A8A,
+    this.nameColorValue,
+    this.headingColorValue,
+    this.subheadingColorValue,
+    this.bodyColorValue,
+    this.boldHeadings,
+    this.boldSubheadings,
+    this.italicSubheadings,
+    this.boldBodyText,
+    this.headingSizeOffset = 0.6,
+    this.subheadingSizeOffset = 0.2,
+    this.showDividers,
+    this.dividerThickness = 0.8,
     this.paperSize = ResumePaperSize.a4,
     this.dateFormat = ResumeDateFormat.shortMonthYear,
-    this.uppercaseHeadings = true,
+    this.uppercaseHeadings,
   });
+
+  // Effective resolved values (null = Default template behavior)
+  bool get effectiveBoldHeadings => boldHeadings ?? true;
+  bool get effectiveBoldSubheadings => boldSubheadings ?? true;
+  bool get effectiveItalicSubheadings => italicSubheadings ?? true;
+  bool get effectiveBoldBodyText => boldBodyText ?? false;
+  bool get effectiveShowDividers => showDividers ?? true;
+  bool get effectiveUppercaseHeadings => uppercaseHeadings ?? true;
+
+  bool get hasStyleOverrides =>
+      boldHeadings != null ||
+      boldSubheadings != null ||
+      italicSubheadings != null ||
+      boldBodyText != null ||
+      showDividers != null ||
+      uppercaseHeadings != null ||
+      headingSizeOffset != 0.6 ||
+      subheadingSizeOffset != 0.2 ||
+      dividerThickness != 0.8;
+
+  ResumeStyle resetStylesToDefault() => copyWith(
+        clearBoldHeadings: true,
+        clearBoldSubheadings: true,
+        clearItalicSubheadings: true,
+        clearBoldBodyText: true,
+        clearShowDividers: true,
+        clearUppercaseHeadings: true,
+        headingSizeOffset: 0.6,
+        subheadingSizeOffset: 0.2,
+        dividerThickness: 0.8,
+      );
 
   ResumeStyle copyWith({
     String? templateId,
@@ -970,9 +1088,31 @@ class ResumeStyle {
     double? marginVertical,
     double? sectionSpacing,
     int? accentColorValue,
+    int? nameColorValue,
+    bool clearNameColor = false,
+    int? headingColorValue,
+    bool clearHeadingColor = false,
+    int? subheadingColorValue,
+    bool clearSubheadingColor = false,
+    int? bodyColorValue,
+    bool clearBodyColor = false,
+    bool? boldHeadings,
+    bool clearBoldHeadings = false,
+    bool? boldSubheadings,
+    bool clearBoldSubheadings = false,
+    bool? italicSubheadings,
+    bool clearItalicSubheadings = false,
+    bool? boldBodyText,
+    bool clearBoldBodyText = false,
+    double? headingSizeOffset,
+    double? subheadingSizeOffset,
+    bool? showDividers,
+    bool clearShowDividers = false,
+    double? dividerThickness,
     ResumePaperSize? paperSize,
     ResumeDateFormat? dateFormat,
     bool? uppercaseHeadings,
+    bool clearUppercaseHeadings = false,
   }) {
     return ResumeStyle(
       templateId: templateId ?? this.templateId,
@@ -983,9 +1123,21 @@ class ResumeStyle {
       marginVertical: marginVertical ?? this.marginVertical,
       sectionSpacing: sectionSpacing ?? this.sectionSpacing,
       accentColorValue: accentColorValue ?? this.accentColorValue,
+      nameColorValue: clearNameColor ? null : (nameColorValue ?? this.nameColorValue),
+      headingColorValue: clearHeadingColor ? null : (headingColorValue ?? this.headingColorValue),
+      subheadingColorValue: clearSubheadingColor ? null : (subheadingColorValue ?? this.subheadingColorValue),
+      bodyColorValue: clearBodyColor ? null : (bodyColorValue ?? this.bodyColorValue),
+      boldHeadings: clearBoldHeadings ? null : (boldHeadings ?? this.boldHeadings),
+      boldSubheadings: clearBoldSubheadings ? null : (boldSubheadings ?? this.boldSubheadings),
+      italicSubheadings: clearItalicSubheadings ? null : (italicSubheadings ?? this.italicSubheadings),
+      boldBodyText: clearBoldBodyText ? null : (boldBodyText ?? this.boldBodyText),
+      headingSizeOffset: headingSizeOffset ?? this.headingSizeOffset,
+      subheadingSizeOffset: subheadingSizeOffset ?? this.subheadingSizeOffset,
+      showDividers: clearShowDividers ? null : (showDividers ?? this.showDividers),
+      dividerThickness: dividerThickness ?? this.dividerThickness,
       paperSize: paperSize ?? this.paperSize,
       dateFormat: dateFormat ?? this.dateFormat,
-      uppercaseHeadings: uppercaseHeadings ?? this.uppercaseHeadings,
+      uppercaseHeadings: clearUppercaseHeadings ? null : (uppercaseHeadings ?? this.uppercaseHeadings),
     );
   }
 
@@ -998,6 +1150,18 @@ class ResumeStyle {
         'marginVertical': marginVertical,
         'sectionSpacing': sectionSpacing,
         'accentColorValue': accentColorValue,
+        'nameColorValue': nameColorValue,
+        'headingColorValue': headingColorValue,
+        'subheadingColorValue': subheadingColorValue,
+        'bodyColorValue': bodyColorValue,
+        'boldHeadings': boldHeadings,
+        'boldSubheadings': boldSubheadings,
+        'italicSubheadings': italicSubheadings,
+        'boldBodyText': boldBodyText,
+        'headingSizeOffset': headingSizeOffset,
+        'subheadingSizeOffset': subheadingSizeOffset,
+        'showDividers': showDividers,
+        'dividerThickness': dividerThickness,
         'paperSize': paperSize.name,
         'dateFormat': dateFormat.name,
         'uppercaseHeadings': uppercaseHeadings,
@@ -1012,9 +1176,21 @@ class ResumeStyle {
         marginVertical: (json['marginVertical'] as num?)?.toDouble() ?? 32,
         sectionSpacing: (json['sectionSpacing'] as num?)?.toDouble() ?? 12,
         accentColorValue: json['accentColorValue'] as int? ?? 0xFF1E3A8A,
+        nameColorValue: json['nameColorValue'] as int?,
+        headingColorValue: json['headingColorValue'] as int?,
+        subheadingColorValue: json['subheadingColorValue'] as int?,
+        bodyColorValue: json['bodyColorValue'] as int?,
+        boldHeadings: json['boldHeadings'] as bool?,
+        boldSubheadings: json['boldSubheadings'] as bool?,
+        italicSubheadings: json['italicSubheadings'] as bool?,
+        boldBodyText: json['boldBodyText'] as bool?,
+        headingSizeOffset: (json['headingSizeOffset'] as num?)?.toDouble() ?? 0.6,
+        subheadingSizeOffset: (json['subheadingSizeOffset'] as num?)?.toDouble() ?? 0.2,
+        showDividers: json['showDividers'] as bool?,
+        dividerThickness: (json['dividerThickness'] as num?)?.toDouble() ?? 0.8,
         paperSize: ResumePaperSizeX.fromName(json['paperSize'] as String?),
         dateFormat: ResumeDateFormatX.fromName(json['dateFormat'] as String?),
-        uppercaseHeadings: json['uppercaseHeadings'] as bool? ?? true,
+        uppercaseHeadings: json['uppercaseHeadings'] as bool?,
       );
 }
 

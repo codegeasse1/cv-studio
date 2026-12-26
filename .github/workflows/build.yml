@@ -39,6 +39,32 @@ jobs:
           channel: stable
           cache: true
 
+      # Sign release APKs with the signing key stored in GitHub Secrets
+      # (SIGNING_KEY = base64-encoded keystore, KEY_STORE_PASSWORD,
+      # KEY_PASSWORD, ALIAS). The decoded keystore + generated
+      # keystore.properties live only in this runner; app/build.gradle
+      # already signs the release build from keystore.properties when it
+      # exists, and falls back to the committed keystore otherwise.
+      # Using the same secret key for every build means updates install
+      # cleanly over previous versions without uninstalling.
+      - name: Set up signing key from Secrets
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ALIAS }}
+        shell: bash
+        run: |
+          if [ -n "$SIGNING_KEY" ]; then
+            mkdir -p keystore
+            printf '%s' "$SIGNING_KEY" | base64 -d > keystore/release.jks
+            printf 'storeFile=keystore/release.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$KEY_STORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > keystore.properties
+            echo "Signing release APKs with the keystore from GitHub Secrets."
+            wc -c keystore/release.jks
+          else
+            echo "SIGNING_KEY secret not set; falling back to the committed keystore."
+          fi
+
       # The repo ships a hand-written android/ scaffold without a Gradle
       # wrapper. Generate a throwaway project with the same Flutter version
       # and copy only its wrapper into android/ so the build uses the exact

@@ -82,7 +82,7 @@ class _EditorViewState extends State<EditorView> {
     );
 
     return ListView(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 108),
       children: [
         Center(
           child: ConstrainedBox(
@@ -373,7 +373,7 @@ class _EditorViewState extends State<EditorView> {
                     label: const Text('Add Custom Section'),
                   ),
                 ),
-                const SizedBox(height: 40),
+                const SizedBox(height: 4),
               ],
             ),
           ),

@@ -21,16 +21,8 @@ class DocxGeneratorService {
     return (argb & 0x00FFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase();
   }
 
-  static String _fontName(ResumeFontFamily family) {
-    switch (family) {
-      case ResumeFontFamily.serif:
-        return 'Times New Roman';
-      case ResumeFontFamily.mono:
-        return 'Courier New';
-      case ResumeFontFamily.sans:
-        return 'Calibri';
-    }
-  }
+  static String _fontName(ResumeFontFamily family) => family.docxFontName;
+  static String _headingFontName(ResumeFontFamily family) => family.docxHeadingFontName;
 
   String _p({
     required String text,
@@ -43,12 +35,13 @@ class DocxGeneratorService {
     int spaceAfter = 60,
     String? align,
     String? bottomBorderColor,
+    int borderSz = 8,
   }) {
     final pPr = StringBuffer('<w:pPr>');
     if (align != null) pPr.write('<w:jc w:val="$align"/>');
     if (bottomBorderColor != null) {
       pPr.write(
-        '<w:pBdr><w:bottom w:val="single" w:sz="8" w:space="2" w:color="$bottomBorderColor"/></w:pBdr>',
+        '<w:pBdr><w:bottom w:val="single" w:sz="$borderSz" w:space="2" w:color="$bottomBorderColor"/></w:pBdr>',
       );
     }
     pPr.write('<w:spacing w:before="$spaceBefore" w:after="$spaceAfter" w:line="264" w:lineRule="auto"/>');
@@ -91,11 +84,13 @@ class DocxGeneratorService {
         '</w:p>';
   }
 
-  String _bullet(String text, String font, int halfPt) {
+  String _bullet(String text, String font, int halfPt, {bool bold = false, String color = '111827'}) {
     return _p(
       text: '•  ${text.trim()}',
       font: font,
       halfPt: halfPt,
+      bold: bold,
+      color: color,
       spaceBefore: 0,
       spaceAfter: 30,
     );
@@ -157,8 +152,16 @@ class DocxGeneratorService {
   Future<Uint8List> generateResumeDocx(ResumeDocument doc) async {
     final buf = StringBuffer();
     final font = _fontName(doc.style.fontFamily);
+    final headingFont = _headingFontName(doc.style.fontFamily);
     final accent = _hexColor(doc.style.accentColorValue);
+    final nameColor = doc.style.nameColorValue != null ? _hexColor(doc.style.nameColorValue!) : accent;
+    final headingColor = doc.style.headingColorValue != null ? _hexColor(doc.style.headingColorValue!) : accent;
+    final subColor = doc.style.subheadingColorValue != null ? _hexColor(doc.style.subheadingColorValue!) : '111827';
+    final bodyColor = doc.style.bodyColorValue != null ? _hexColor(doc.style.bodyColorValue!) : '111827';
     final bodyHalfPt = (doc.style.baseFontSize * 2).round().clamp(16, 24);
+    final headingHalfPt = ((doc.style.baseFontSize + doc.style.headingSizeOffset) * 2).round().clamp(16, 36);
+    final subHalfPt = ((doc.style.baseFontSize + doc.style.subheadingSizeOffset) * 2).round().clamp(15, 32);
+    final borderSz = (doc.style.dividerThickness * 8).round().clamp(2, 20);
     final df = doc.style.dateFormat;
 
     // Header
@@ -166,10 +169,17 @@ class DocxGeneratorService {
         ? (doc.contact.isVisible('fullName') ? 'Your Name' : '')
         : doc.contact.visibleFullName.trim();
     if (name.isNotEmpty) {
-      buf.write(_p(text: name, font: font, halfPt: 40, bold: true, color: accent, spaceAfter: 30));
+      buf.write(_p(text: name, font: headingFont, halfPt: 40, bold: true, color: nameColor, spaceAfter: 30));
     }
     if (doc.contact.visibleHeadline.trim().isNotEmpty) {
-      buf.write(_p(text: doc.contact.visibleHeadline.trim(), font: font, halfPt: bodyHalfPt + 4, bold: true, spaceAfter: 40));
+      buf.write(_p(
+        text: doc.contact.visibleHeadline.trim(),
+        font: font,
+        halfPt: bodyHalfPt + 4,
+        bold: doc.style.effectiveBoldSubheadings,
+        color: subColor,
+        spaceAfter: 40,
+      ));
     }
     final contacts = doc.contact.contactLineItems;
     if (contacts.isNotEmpty) {
@@ -179,21 +189,23 @@ class DocxGeneratorService {
         halfPt: bodyHalfPt - 2,
         color: '4B5563',
         spaceAfter: 120,
-        bottomBorderColor: accent,
+        bottomBorderColor: doc.style.effectiveShowDividers ? accent : null,
+        borderSz: borderSz,
       ));
     }
 
     void heading(String raw) {
-      final label = doc.style.uppercaseHeadings ? raw.toUpperCase() : raw;
+      final label = doc.style.effectiveUppercaseHeadings ? raw.toUpperCase() : raw;
       buf.write(_p(
         text: label,
-        font: font,
-        halfPt: bodyHalfPt + 2,
-        bold: true,
-        color: accent,
+        font: headingFont,
+        halfPt: headingHalfPt,
+        bold: doc.style.effectiveBoldHeadings,
+        color: headingColor,
         spaceBefore: 160,
         spaceAfter: 60,
-        bottomBorderColor: accent,
+        bottomBorderColor: doc.style.effectiveShowDividers ? accent : null,
+        borderSz: borderSz,
       ));
     }
 
@@ -203,7 +215,7 @@ class DocxGeneratorService {
         case SectionType.summary:
           if (doc.summary.trim().isEmpty) break;
           heading(meta.title);
-          buf.write(_p(text: doc.summary.trim(), font: font, halfPt: bodyHalfPt, spaceAfter: 80));
+          buf.write(_p(text: doc.summary.trim(), font: font, halfPt: bodyHalfPt, bold: doc.style.effectiveBoldBodyText, color: bodyColor, spaceAfter: 80));
           break;
 
         case SectionType.experience:
@@ -217,7 +229,7 @@ class DocxGeneratorService {
                 ? DateFormatter.formatRange(e.startDate, e.endDate, df, isCurrent: e.isCurrent)
                 : '';
             if (role.isNotEmpty || range.isNotEmpty) {
-              buf.write(_entryRow(left: role, right: range, font: font, halfPt: bodyHalfPt + 1, bold: true));
+              buf.write(_entryRow(left: role, right: range, font: font, halfPt: subHalfPt, bold: doc.style.effectiveBoldSubheadings, leftColor: subColor));
             }
             if (company.isNotEmpty || loc.isNotEmpty) {
               buf.write(_entryRow(
@@ -225,7 +237,7 @@ class DocxGeneratorService {
                 right: loc,
                 font: font,
                 halfPt: bodyHalfPt,
-                italic: true,
+                italic: doc.style.effectiveItalicSubheadings,
                 leftColor: '4B5563',
                 spaceBefore: 0,
                 spaceAfter: 30,
@@ -233,7 +245,7 @@ class DocxGeneratorService {
             }
             if (e.isVisible('bullets')) {
               for (final b in e.bullets.where((b) => b.trim().isNotEmpty)) {
-                buf.write(_bullet(b, font, bodyHalfPt));
+                buf.write(_bullet(b, font, bodyHalfPt, bold: doc.style.effectiveBoldBodyText, color: bodyColor));
               }
             }
           }
@@ -251,7 +263,7 @@ class DocxGeneratorService {
             final loc = ed.isVisible('location') ? ed.location : '';
             final showGpa = ed.isVisible('gpa') && ed.gpa.trim().isNotEmpty;
             if (inst.isNotEmpty || range.isNotEmpty) {
-              buf.write(_entryRow(left: inst, right: range, font: font, halfPt: bodyHalfPt + 1, bold: true));
+              buf.write(_entryRow(left: inst, right: range, font: font, halfPt: subHalfPt, bold: doc.style.effectiveBoldSubheadings, leftColor: subColor));
             }
             final leftSub = showGpa
                 ? (deg.isNotEmpty ? '$deg  |  GPA: ${ed.gpa.trim()}' : 'GPA: ${ed.gpa.trim()}')
@@ -262,7 +274,7 @@ class DocxGeneratorService {
                 right: loc,
                 font: font,
                 halfPt: bodyHalfPt,
-                italic: true,
+                italic: doc.style.effectiveItalicSubheadings,
                 leftColor: '4B5563',
                 spaceBefore: 0,
                 spaceAfter: 30,
@@ -270,7 +282,7 @@ class DocxGeneratorService {
             }
             if (ed.isVisible('highlights')) {
               for (final h in ed.highlights.where((h) => h.trim().isNotEmpty)) {
-                buf.write(_bullet(h, font, bodyHalfPt));
+                buf.write(_bullet(h, font, bodyHalfPt, bold: doc.style.effectiveBoldBodyText, color: bodyColor));
               }
             }
           }
@@ -285,7 +297,7 @@ class DocxGeneratorService {
             final text = (g.isVisible('category') && g.category.trim().isNotEmpty)
                 ? '${g.category.trim()}: $joined'
                 : joined;
-            buf.write(_p(text: text, font: font, halfPt: bodyHalfPt, spaceAfter: 40));
+            buf.write(_p(text: text, font: font, halfPt: bodyHalfPt, bold: doc.style.effectiveBoldBodyText, color: bodyColor, spaceAfter: 40));
           }
           break;
 
@@ -296,7 +308,7 @@ class DocxGeneratorService {
             final name = p.isVisible('name') ? p.name : '';
             final range = p.isVisible('date') ? DateFormatter.formatRange(p.startDate, p.endDate, df) : '';
             if (name.isNotEmpty || range.isNotEmpty) {
-              buf.write(_entryRow(left: name, right: range, font: font, halfPt: bodyHalfPt + 1, bold: true));
+              buf.write(_entryRow(left: name, right: range, font: font, halfPt: subHalfPt, bold: doc.style.effectiveBoldSubheadings, leftColor: subColor));
             }
             final sub = [
               if (p.isVisible('role')) p.role,
@@ -308,7 +320,7 @@ class DocxGeneratorService {
             }
             if (p.isVisible('bullets')) {
               for (final b in p.bullets.where((b) => b.trim().isNotEmpty)) {
-                buf.write(_bullet(b, font, bodyHalfPt));
+                buf.write(_bullet(b, font, bodyHalfPt, bold: doc.style.effectiveBoldBodyText, color: bodyColor));
               }
             }
           }
@@ -343,7 +355,7 @@ class DocxGeneratorService {
               buf.write(_entryRow(left: left, right: right, font: font, halfPt: bodyHalfPt, bold: true));
             }
             if (a.isVisible('description') && a.description.trim().isNotEmpty) {
-              buf.write(_p(text: a.description.trim(), font: font, halfPt: bodyHalfPt, spaceAfter: 40));
+              buf.write(_p(text: a.description.trim(), font: font, halfPt: bodyHalfPt, bold: doc.style.effectiveBoldBodyText, color: bodyColor, spaceAfter: 40));
             }
           }
           break;
@@ -376,7 +388,7 @@ class DocxGeneratorService {
               buf.write(_entryRow(left: left, right: right, font: font, halfPt: bodyHalfPt, bold: true));
             }
             if (pub.isVisible('summary') && pub.summary.trim().isNotEmpty) {
-              buf.write(_p(text: pub.summary.trim(), font: font, halfPt: bodyHalfPt, spaceAfter: 40));
+              buf.write(_p(text: pub.summary.trim(), font: font, halfPt: bodyHalfPt, bold: doc.style.effectiveBoldBodyText, color: bodyColor, spaceAfter: 40));
             }
           }
           break;
@@ -390,7 +402,7 @@ class DocxGeneratorService {
             final loc = v.isVisible('location') ? v.location : '';
             final range = v.isVisible('date') ? DateFormatter.formatRange(v.startDate, v.endDate, df) : '';
             if (role.isNotEmpty || range.isNotEmpty) {
-              buf.write(_entryRow(left: role, right: range, font: font, halfPt: bodyHalfPt + 1, bold: true));
+              buf.write(_entryRow(left: role, right: range, font: font, halfPt: subHalfPt, bold: doc.style.effectiveBoldSubheadings, leftColor: subColor));
             }
             if (org.isNotEmpty || loc.isNotEmpty) {
               buf.write(_entryRow(
@@ -398,7 +410,7 @@ class DocxGeneratorService {
                 right: loc,
                 font: font,
                 halfPt: bodyHalfPt,
-                italic: true,
+                italic: doc.style.effectiveItalicSubheadings,
                 leftColor: '4B5563',
                 spaceBefore: 0,
                 spaceAfter: 30,
@@ -406,7 +418,7 @@ class DocxGeneratorService {
             }
             if (v.isVisible('bullets')) {
               for (final b in v.bullets.where((b) => b.trim().isNotEmpty)) {
-                buf.write(_bullet(b, font, bodyHalfPt));
+                buf.write(_bullet(b, font, bodyHalfPt, bold: doc.style.effectiveBoldBodyText, color: bodyColor));
               }
             }
           }
@@ -427,7 +439,7 @@ class DocxGeneratorService {
             }
             if (it.isVisible('bullets')) {
               for (final b in it.bullets.where((b) => b.trim().isNotEmpty)) {
-                buf.write(_bullet(b, font, bodyHalfPt));
+                buf.write(_bullet(b, font, bodyHalfPt, bold: doc.style.effectiveBoldBodyText, color: bodyColor));
               }
             }
           }

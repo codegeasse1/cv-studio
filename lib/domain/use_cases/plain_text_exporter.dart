@@ -29,7 +29,7 @@ class PlainTextExporter {
 
     for (final meta in doc.sectionOrder) {
       if (!meta.visible) continue;
-      final heading = doc.style.uppercaseHeadings ? meta.title.toUpperCase() : meta.title;
+      final heading = doc.style.effectiveUppercaseHeadings ? meta.title.toUpperCase() : meta.title;
 
       switch (meta.type) {
         case SectionType.summary:
