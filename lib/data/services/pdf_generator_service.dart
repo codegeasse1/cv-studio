@@ -264,8 +264,10 @@ class PdfGeneratorService {
     double baseSize,
     String tplId,
   ) {
-    final name = _safe(doc.contact.fullName.trim().isEmpty ? 'Your Name' : doc.contact.fullName.trim());
-    final headline = _safe(doc.contact.headline.trim());
+    final name = _safe(doc.contact.visibleFullName.trim().isEmpty
+        ? (doc.contact.isVisible('fullName') ? 'Your Name' : '')
+        : doc.contact.visibleFullName.trim());
+    final headline = _safe(doc.contact.visibleHeadline.trim());
     final contacts = doc.contact.contactLineItems.map(_safe).toList();
 
     final nameSize = tplId == 'compact' ? baseSize + 9.5 : baseSize + 12;
@@ -709,18 +711,25 @@ class PdfGeneratorService {
         addHeading();
         for (int i = 0; i < doc.experience.length; i++) {
           final e = doc.experience[i];
-          final range = DateFormatter.formatRange(e.startDate, e.endDate, df, isCurrent: e.isCurrent);
+          final role = e.isVisible('role') ? e.role : '';
+          final company = e.isVisible('company') ? e.company : '';
+          final loc = e.isVisible('location') ? e.location : '';
+          final range = e.isVisible('date')
+              ? DateFormatter.formatRange(e.startDate, e.endDate, df, isCurrent: e.isCurrent)
+              : '';
           final entryCol = pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              _entryHeader(e.role, e.company, range, e.location, fonts, ink, muted, baseSize, tplId),
-              for (final b in e.bullets.where((b) => b.trim().isNotEmpty))
-                tplId == 'timeline'
-                    ? pw.Padding(
-                        padding: const pw.EdgeInsets.only(left: 100),
-                        child: _bulletRow(b, baseSize, lineSpacing, ink, accent),
-                      )
-                    : _bulletRow(b, baseSize, lineSpacing, ink, accent),
+              if (role.isNotEmpty || company.isNotEmpty || loc.isNotEmpty || range.isNotEmpty)
+                _entryHeader(role, company, range, loc, fonts, ink, muted, baseSize, tplId),
+              if (e.isVisible('bullets'))
+                for (final b in e.bullets.where((b) => b.trim().isNotEmpty))
+                  tplId == 'timeline'
+                      ? pw.Padding(
+                          padding: const pw.EdgeInsets.only(left: 100),
+                          child: _bulletRow(b, baseSize, lineSpacing, ink, accent),
+                        )
+                      : _bulletRow(b, baseSize, lineSpacing, ink, accent),
               if (i < doc.experience.length - 1) pw.SizedBox(height: gap * 0.6),
             ],
           );
@@ -734,12 +743,18 @@ class PdfGeneratorService {
         addHeading();
         for (int i = 0; i < doc.education.length; i++) {
           final ed = doc.education[i];
-          final degree = [ed.degree, ed.field].where((s) => s.trim().isNotEmpty).join(' in ');
-          final range = DateFormatter.formatRange(ed.startDate, ed.endDate, df);
-          out.add(
-            _entryHeader(ed.institution, degree, range, ed.location, fonts, ink, muted, baseSize, tplId),
-          );
-          if (ed.gpa.trim().isNotEmpty) {
+          final inst = ed.isVisible('institution') ? ed.institution : '';
+          final degree = ed.isVisible('degree')
+              ? [ed.degree, ed.field].where((s) => s.trim().isNotEmpty).join(' in ')
+              : '';
+          final loc = ed.isVisible('location') ? ed.location : '';
+          final range = ed.isVisible('date') ? DateFormatter.formatRange(ed.startDate, ed.endDate, df) : '';
+          if (inst.isNotEmpty || degree.isNotEmpty || loc.isNotEmpty || range.isNotEmpty) {
+            out.add(
+              _entryHeader(inst, degree, range, loc, fonts, ink, muted, baseSize, tplId),
+            );
+          }
+          if (ed.isVisible('gpa') && ed.gpa.trim().isNotEmpty) {
             out.add(
               pw.Padding(
                 padding: const pw.EdgeInsets.only(top: 1.5),
@@ -750,8 +765,10 @@ class PdfGeneratorService {
               ),
             );
           }
-          for (final h in ed.highlights.where((h) => h.trim().isNotEmpty)) {
-            out.add(_bulletRow(h, baseSize - 0.2, lineSpacing, ink, accent));
+          if (ed.isVisible('highlights')) {
+            for (final h in ed.highlights.where((h) => h.trim().isNotEmpty)) {
+              out.add(_bulletRow(h, baseSize - 0.2, lineSpacing, ink, accent));
+            }
           }
           if (i < doc.education.length - 1) pw.SizedBox(height: gap * 0.5);
         }
@@ -759,7 +776,7 @@ class PdfGeneratorService {
         return out;
 
       case SectionType.skills:
-        final groups = doc.skills.where((g) => g.items.any((s) => s.trim().isNotEmpty)).toList();
+        final groups = doc.skills.where((g) => g.isVisible('items') && g.items.any((s) => s.trim().isNotEmpty)).toList();
         if (groups.isEmpty) return [];
         addHeading();
         for (final g in groups) {
@@ -771,7 +788,7 @@ class PdfGeneratorService {
                 text: pw.TextSpan(
                   style: pw.TextStyle(fontSize: baseSize, color: ink, lineSpacing: lineSpacing),
                   children: [
-                    if (g.category.trim().isNotEmpty)
+                    if (g.isVisible('category') && g.category.trim().isNotEmpty)
                       pw.TextSpan(
                         text: _safe('${g.category.trim()}: '),
                         style: pw.TextStyle(font: fonts.bold, color: ink),
@@ -791,11 +808,20 @@ class PdfGeneratorService {
         addHeading();
         for (int i = 0; i < doc.projects.length; i++) {
           final p = doc.projects[i];
-          final range = DateFormatter.formatRange(p.startDate, p.endDate, df);
-          final sub = [p.role, p.technologies, p.link].where((s) => s.trim().isNotEmpty).join(' | ');
-          out.add(_entryHeader(p.name, sub, range, '', fonts, ink, muted, baseSize, tplId));
-          for (final b in p.bullets.where((b) => b.trim().isNotEmpty)) {
-            out.add(_bulletRow(b, baseSize, lineSpacing, ink, accent));
+          final name = p.isVisible('name') ? p.name : '';
+          final range = p.isVisible('date') ? DateFormatter.formatRange(p.startDate, p.endDate, df) : '';
+          final sub = [
+            if (p.isVisible('role')) p.role,
+            if (p.isVisible('technologies')) p.technologies,
+            if (p.isVisible('link')) p.link,
+          ].where((s) => s.trim().isNotEmpty).join(' | ');
+          if (name.isNotEmpty || sub.isNotEmpty || range.isNotEmpty) {
+            out.add(_entryHeader(name, sub, range, '', fonts, ink, muted, baseSize, tplId));
+          }
+          if (p.isVisible('bullets')) {
+            for (final b in p.bullets.where((b) => b.trim().isNotEmpty)) {
+              out.add(_bulletRow(b, baseSize, lineSpacing, ink, accent));
+            }
           }
           if (i < doc.projects.length - 1) pw.SizedBox(height: gap * 0.5);
         }
@@ -806,24 +832,17 @@ class PdfGeneratorService {
         if (doc.certifications.isEmpty) return [];
         addHeading();
         for (final c in doc.certifications) {
+          final name = c.isVisible('name') ? c.name : '';
           final details = [
-            c.issuer,
-            if (c.credentialId.trim().isNotEmpty) 'ID: ${c.credentialId.trim()}',
+            if (c.isVisible('issuer')) c.issuer,
+            if (c.isVisible('credentialId') && c.credentialId.trim().isNotEmpty) 'ID: ${c.credentialId.trim()}',
           ].where((s) => s.trim().isNotEmpty).join(' | ');
+          final date = c.isVisible('date') ? DateFormatter.format(c.date, df) : '';
+          if (name.isEmpty && details.isEmpty && date.isEmpty) continue;
           out.add(
             pw.Padding(
               padding: const pw.EdgeInsets.only(bottom: 3),
-              child: _entryHeader(
-                c.name,
-                details,
-                DateFormatter.format(c.date, df),
-                '',
-                fonts,
-                ink,
-                muted,
-                baseSize - 0.1,
-                'classic',
-              ),
+              child: _entryHeader(name, details, date, '', fonts, ink, muted, baseSize - 0.1, 'classic'),
             ),
           );
         }
@@ -834,8 +853,13 @@ class PdfGeneratorService {
         if (doc.awards.isEmpty) return [];
         addHeading();
         for (final a in doc.awards) {
-          out.add(_entryHeader(a.title, a.issuer, DateFormatter.format(a.date, df), '', fonts, ink, muted, baseSize, 'classic'));
-          if (a.description.trim().isNotEmpty) {
+          final title = a.isVisible('title') ? a.title : '';
+          final issuer = a.isVisible('issuer') ? a.issuer : '';
+          final date = a.isVisible('date') ? DateFormatter.format(a.date, df) : '';
+          if (title.isNotEmpty || issuer.isNotEmpty || date.isNotEmpty) {
+            out.add(_entryHeader(title, issuer, date, '', fonts, ink, muted, baseSize, 'classic'));
+          }
+          if (a.isVisible('description') && a.description.trim().isNotEmpty) {
             out.add(
               pw.Padding(
                 padding: const pw.EdgeInsets.only(top: 1, bottom: 3),
@@ -865,7 +889,7 @@ class PdfGeneratorService {
                     style: pw.TextStyle(fontSize: baseSize, color: ink),
                     children: [
                       pw.TextSpan(text: _safe(l.name.trim()), style: pw.TextStyle(font: fonts.bold)),
-                      if (l.proficiency.trim().isNotEmpty)
+                      if (l.isVisible('proficiency') && l.proficiency.trim().isNotEmpty)
                         pw.TextSpan(
                           text: _safe(' (${l.proficiency.trim()})'),
                           style: pw.TextStyle(color: muted),
@@ -883,9 +907,16 @@ class PdfGeneratorService {
         if (doc.publications.isEmpty) return [];
         addHeading();
         for (final pub in doc.publications) {
-          final sub = [pub.publisher, pub.link].where((s) => s.trim().isNotEmpty).join(' | ');
-          out.add(_entryHeader(pub.title, sub, DateFormatter.format(pub.date, df), '', fonts, ink, muted, baseSize, 'classic'));
-          if (pub.summary.trim().isNotEmpty) {
+          final title = pub.isVisible('title') ? pub.title : '';
+          final sub = [
+            if (pub.isVisible('publisher')) pub.publisher,
+            if (pub.isVisible('link')) pub.link,
+          ].where((s) => s.trim().isNotEmpty).join(' | ');
+          final date = pub.isVisible('date') ? DateFormatter.format(pub.date, df) : '';
+          if (title.isNotEmpty || sub.isNotEmpty || date.isNotEmpty) {
+            out.add(_entryHeader(title, sub, date, '', fonts, ink, muted, baseSize, 'classic'));
+          }
+          if (pub.isVisible('summary') && pub.summary.trim().isNotEmpty) {
             out.add(
               pw.Padding(
                 padding: const pw.EdgeInsets.only(top: 1, bottom: 3),
@@ -905,10 +936,17 @@ class PdfGeneratorService {
         addHeading();
         for (int i = 0; i < doc.volunteer.length; i++) {
           final v = doc.volunteer[i];
-          final range = DateFormatter.formatRange(v.startDate, v.endDate, df);
-          out.add(_entryHeader(v.role, v.organization, range, v.location, fonts, ink, muted, baseSize, tplId));
-          for (final b in v.bullets.where((b) => b.trim().isNotEmpty)) {
-            out.add(_bulletRow(b, baseSize, lineSpacing, ink, accent));
+          final role = v.isVisible('role') ? v.role : '';
+          final org = v.isVisible('organization') ? v.organization : '';
+          final loc = v.isVisible('location') ? v.location : '';
+          final range = v.isVisible('date') ? DateFormatter.formatRange(v.startDate, v.endDate, df) : '';
+          if (role.isNotEmpty || org.isNotEmpty || loc.isNotEmpty || range.isNotEmpty) {
+            out.add(_entryHeader(role, org, range, loc, fonts, ink, muted, baseSize, tplId));
+          }
+          if (v.isVisible('bullets')) {
+            for (final b in v.bullets.where((b) => b.trim().isNotEmpty)) {
+              out.add(_bulletRow(b, baseSize, lineSpacing, ink, accent));
+            }
           }
           if (i < doc.volunteer.length - 1) pw.SizedBox(height: gap * 0.5);
         }
@@ -921,9 +959,16 @@ class PdfGeneratorService {
         addHeading();
         for (int i = 0; i < cs.items.length; i++) {
           final it = cs.items[i];
-          out.add(_entryHeader(it.heading, it.subheading, DateFormatter.format(it.date, df), '', fonts, ink, muted, baseSize, 'classic'));
-          for (final b in it.bullets.where((b) => b.trim().isNotEmpty)) {
-            out.add(_bulletRow(b, baseSize, lineSpacing, ink, accent));
+          final heading = it.isVisible('heading') ? it.heading : '';
+          final sub = it.isVisible('subheading') ? it.subheading : '';
+          final date = it.isVisible('date') ? DateFormatter.format(it.date, df) : '';
+          if (heading.isNotEmpty || sub.isNotEmpty || date.isNotEmpty) {
+            out.add(_entryHeader(heading, sub, date, '', fonts, ink, muted, baseSize, 'classic'));
+          }
+          if (it.isVisible('bullets')) {
+            for (final b in it.bullets.where((b) => b.trim().isNotEmpty)) {
+              out.add(_bulletRow(b, baseSize, lineSpacing, ink, accent));
+            }
           }
           if (i < cs.items.length - 1) pw.SizedBox(height: gap * 0.5);
         }

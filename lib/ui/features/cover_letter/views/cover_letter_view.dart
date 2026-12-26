@@ -274,8 +274,15 @@ class _CoverLetterViewState extends State<CoverLetterView> {
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: const Color(0xFFE2E8F0)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withAlpha(32),
+                        blurRadius: 18,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
                   ),
                   child: DefaultTextStyle(
                     style: const TextStyle(color: Color(0xFF111827), fontSize: 13, height: 1.48),
@@ -283,11 +290,13 @@ class _CoverLetterViewState extends State<CoverLetterView> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          resume.contact.fullName.isEmpty ? 'Your Name' : resume.contact.fullName,
+                          resume.contact.visibleFullName.isEmpty
+                              ? (resume.contact.isVisible('fullName') ? 'Your Name' : '')
+                              : resume.contact.visibleFullName,
                           style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: accent),
                         ),
-                        if (resume.contact.headline.isNotEmpty)
-                          Text(resume.contact.headline, style: const TextStyle(fontWeight: FontWeight.w600)),
+                        if (resume.contact.visibleHeadline.isNotEmpty)
+                          Text(resume.contact.visibleHeadline, style: const TextStyle(fontWeight: FontWeight.w600)),
                         if (resume.contact.contactLineItems.isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.only(top: 3),
@@ -318,7 +327,9 @@ class _CoverLetterViewState extends State<CoverLetterView> {
                         Text(letter.closing),
                         const SizedBox(height: 16),
                         Text(
-                          resume.contact.fullName.isEmpty ? 'Your Name' : resume.contact.fullName,
+                          resume.contact.visibleFullName.isEmpty
+                              ? (resume.contact.isVisible('fullName') ? 'Your Name' : '')
+                              : resume.contact.visibleFullName,
                           style: TextStyle(fontWeight: FontWeight.w700, color: accent),
                         ),
                       ],

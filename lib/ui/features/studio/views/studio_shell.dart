@@ -73,6 +73,40 @@ class _StudioShellState extends State<StudioShell> {
     }
   }
 
+  Widget _brandMark() {
+    return Container(
+      width: 30,
+      height: 30,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF1E3A8A), Color(0xFF2563EB)],
+        ),
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          const Icon(Icons.description_outlined, color: Colors.white, size: 17),
+          Positioned(
+            right: 4,
+            bottom: 4,
+            child: Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: const Color(0xFF10B981),
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 1.2),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final vm = widget.viewModel;
@@ -91,77 +125,96 @@ class _StudioShellState extends State<StudioShell> {
             final isTablet = constraints.maxWidth >= 680;
             final atsScore = vm.atsReport.overallScore;
             final canSplit = isDesktop && (_selectedIndex == 1 || _selectedIndex == 2);
+            final scoreColor = atsScore >= 80
+                ? const Color(0xFF10B981)
+                : (atsScore >= 60 ? const Color(0xFFF59E0B) : const Color(0xFFEF4444));
+            final isDark = Theme.of(context).brightness == Brightness.dark;
 
-            final appBar = AppBar(
-              title: Row(
-                children: [
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(Icons.article_outlined, color: Colors.white, size: 18),
-                  ),
-                  const SizedBox(width: 10),
-                  const Text('CV Studio', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-                  const SizedBox(width: 10),
-                  if (vm.isSaving)
-                    const SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  else
+            final atsPill = InkWell(
+              borderRadius: BorderRadius.circular(999),
+              onTap: () => setState(() => _selectedIndex = 4),
+              child: Container(
+                padding: EdgeInsets.symmetric(horizontal: isTablet ? 10 : 8, vertical: 5),
+                decoration: BoxDecoration(
+                  color: scoreColor.withAlpha(isDark ? 36 : 24),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: scoreColor.withAlpha(110)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.verified, size: 13, color: scoreColor),
+                    const SizedBox(width: 4),
                     Text(
-                      'Saved',
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
+                      isTablet ? 'ATS $atsScore' : '$atsScore',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12,
+                        color: scoreColor,
+                      ),
                     ),
-                ],
+                  ],
+                ),
               ),
-              actions: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: ActionChip(
-                    visualDensity: VisualDensity.compact,
-                    avatar: Icon(
-                      Icons.verified,
-                      size: 15,
-                      color: atsScore >= 80
-                          ? const Color(0xFF047857)
-                          : (atsScore >= 60 ? const Color(0xFFB45309) : const Color(0xFFDC2626)),
-                    ),
-                    label: Text('ATS $atsScore', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
-                    onPressed: () => setState(() => _selectedIndex = 4),
-                  ),
-                ),
-                if (canSplit)
-                  IconButton(
-                    tooltip: _showSplitPreview ? 'Hide split preview' : 'Show split preview',
-                    icon: Icon(_showSplitPreview ? Icons.vertical_split : Icons.vertical_split_outlined),
-                    onPressed: () => setState(() => _showSplitPreview = !_showSplitPreview),
-                  ),
-                IconButton(
-                  tooltip: 'Toggle Light / Dark',
-                  icon: Icon(
-                    Theme.of(context).brightness == Brightness.dark
-                        ? Icons.light_mode_outlined
-                        : Icons.dark_mode_outlined,
-                  ),
-                  onPressed: () => vm.setThemeMode(
-                    Theme.of(context).brightness == Brightness.dark ? ThemeMode.light : ThemeMode.dark,
-                  ),
-                ),
-                const SizedBox(width: 4),
-              ],
+            );
+
+            final compactIconStyle = IconButton.styleFrom(
+              padding: const EdgeInsets.all(6),
+              minimumSize: const Size(36, 36),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             );
 
             if (isTablet) {
               return Scaffold(
-                appBar: appBar,
+                appBar: AppBar(
+                  titleSpacing: 16,
+                  title: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _brandMark(),
+                      const SizedBox(width: 10),
+                      const Text(
+                        'CV Studio',
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, letterSpacing: -0.2),
+                      ),
+                      const SizedBox(width: 10),
+                      if (vm.isSaving)
+                        const SizedBox(
+                          width: 12,
+                          height: 12,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      else
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            'Saved',
+                            style: Theme.of(context).textTheme.labelSmall?.copyWith(fontSize: 10.5),
+                          ),
+                        ),
+                    ],
+                  ),
+                  actions: [
+                    atsPill,
+                    const SizedBox(width: 6),
+                    if (canSplit)
+                      IconButton(
+                        tooltip: _showSplitPreview ? 'Hide split preview' : 'Show split preview',
+                        icon: Icon(_showSplitPreview ? Icons.vertical_split : Icons.vertical_split_outlined),
+                        onPressed: () => setState(() => _showSplitPreview = !_showSplitPreview),
+                      ),
+                    IconButton(
+                      tooltip: 'Toggle Light / Dark',
+                      icon: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
+                      onPressed: () => vm.setThemeMode(isDark ? ThemeMode.light : ThemeMode.dark),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                ),
                 body: Row(
                   children: [
                     NavigationRail(
@@ -184,29 +237,78 @@ class _StudioShellState extends State<StudioShell> {
               );
             }
 
-            // Phone layout with compact scrollable bottom bar covering primary tabs + drawer for extras
+            // Phone layout — spacious, ZERO title clipping!
             final phoneItems = [0, 1, 2, 3, 4]; // Resumes, Edit, Templates, Preview, ATS
             final navSelected = phoneItems.contains(_selectedIndex) ? phoneItems.indexOf(_selectedIndex) : 0;
 
             return Scaffold(
               appBar: AppBar(
-                title: appBar.title,
+                titleSpacing: 14,
+                title: Row(
+                  children: [
+                    _brandMark(),
+                    const SizedBox(width: 9),
+                    Flexible(
+                      child: Text(
+                        'CV Studio',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16.5, letterSpacing: -0.2),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    if (vm.isSaving)
+                      const SizedBox(
+                        width: 11,
+                        height: 11,
+                        child: CircularProgressIndicator(strokeWidth: 1.8),
+                      )
+                    else
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF10B981),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                  ],
+                ),
                 actions: [
-                  ...appBar.actions ?? [],
+                  atsPill,
+                  const SizedBox(width: 2),
                   IconButton(
+                    style: compactIconStyle,
                     tooltip: 'Cover Letter',
-                    icon: const Icon(Icons.mail_outline),
+                    icon: Icon(
+                      _selectedIndex == 5 ? Icons.mail : Icons.mail_outline,
+                      size: 20,
+                      color: _selectedIndex == 5 ? Theme.of(context).colorScheme.primary : null,
+                    ),
                     onPressed: () => setState(() => _selectedIndex = 5),
                   ),
                   IconButton(
+                    style: compactIconStyle,
+                    tooltip: 'Toggle Light / Dark',
+                    icon: Icon(isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined, size: 20),
+                    onPressed: () => vm.setThemeMode(isDark ? ThemeMode.light : ThemeMode.dark),
+                  ),
+                  IconButton(
+                    style: compactIconStyle,
                     tooltip: 'Settings',
-                    icon: const Icon(Icons.settings_outlined),
+                    icon: Icon(
+                      _selectedIndex == 6 ? Icons.settings : Icons.settings_outlined,
+                      size: 20,
+                      color: _selectedIndex == 6 ? Theme.of(context).colorScheme.primary : null,
+                    ),
                     onPressed: () => setState(() => _selectedIndex = 6),
                   ),
+                  const SizedBox(width: 4),
                 ],
               ),
               body: _buildBody(_selectedIndex, isWide: false),
               bottomNavigationBar: NavigationBar(
+                height: 66,
                 selectedIndex: navSelected,
                 labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
                 onDestinationSelected: (idx) => setState(() => _selectedIndex = phoneItems[idx]),

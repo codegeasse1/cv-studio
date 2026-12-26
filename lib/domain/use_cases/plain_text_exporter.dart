@@ -14,11 +14,13 @@ class PlainTextExporter {
     }
 
     // Header
-    if (doc.contact.fullName.trim().isNotEmpty) {
-      buf.writeln(doc.contact.fullName.trim().toUpperCase());
+    final fullName = doc.contact.visibleFullName.trim();
+    if (fullName.isNotEmpty) {
+      buf.writeln(fullName.toUpperCase());
     }
-    if (doc.contact.headline.trim().isNotEmpty) {
-      buf.writeln(doc.contact.headline.trim());
+    final headline = doc.contact.visibleHeadline.trim();
+    if (headline.isNotEmpty) {
+      buf.writeln(headline);
     }
     final contacts = doc.contact.contactLineItems;
     if (contacts.isNotEmpty) {
@@ -44,11 +46,19 @@ class PlainTextExporter {
           buf.writeln(heading);
           buf.writeln('-' * heading.length);
           for (final item in doc.experience) {
-            final title = [item.role, item.company].where((s) => s.trim().isNotEmpty).join(' — ');
-            final range = DateFormatter.formatRange(item.startDate, item.endDate, df, isCurrent: item.isCurrent);
-            buf.writeln([title, item.location, range].where((s) => s.trim().isNotEmpty).join(' | '));
-            for (final b in item.bullets) {
-              if (b.trim().isNotEmpty) buf.writeln('• ${b.trim()}');
+            final role = item.isVisible('role') ? item.role : '';
+            final company = item.isVisible('company') ? item.company : '';
+            final loc = item.isVisible('location') ? item.location : '';
+            final range = item.isVisible('date')
+                ? DateFormatter.formatRange(item.startDate, item.endDate, df, isCurrent: item.isCurrent)
+                : '';
+            final title = [role, company].where((s) => s.trim().isNotEmpty).join(' — ');
+            final headerLine = [title, loc, range].where((s) => s.trim().isNotEmpty).join(' | ');
+            if (headerLine.isNotEmpty) buf.writeln(headerLine);
+            if (item.isVisible('bullets')) {
+              for (final b in item.bullets) {
+                if (b.trim().isNotEmpty) buf.writeln('• ${b.trim()}');
+              }
             }
             buf.writeln();
           }
@@ -60,14 +70,23 @@ class PlainTextExporter {
           buf.writeln(heading);
           buf.writeln('-' * heading.length);
           for (final item in doc.education) {
-            final degreeLine = [item.degree, item.field].where((s) => s.trim().isNotEmpty).join(' in ');
-            final range = DateFormatter.formatRange(item.startDate, item.endDate, df);
-            buf.writeln([item.institution, degreeLine, item.location, range]
-                .where((s) => s.trim().isNotEmpty)
-                .join(' | '));
-            if (item.gpa.trim().isNotEmpty) buf.writeln('GPA: ${item.gpa.trim()}');
-            for (final h in item.highlights) {
-              if (h.trim().isNotEmpty) buf.writeln('• ${h.trim()}');
+            final inst = item.isVisible('institution') ? item.institution : '';
+            final degreeLine = item.isVisible('degree')
+                ? [item.degree, item.field].where((s) => s.trim().isNotEmpty).join(' in ')
+                : '';
+            final loc = item.isVisible('location') ? item.location : '';
+            final range = item.isVisible('date')
+                ? DateFormatter.formatRange(item.startDate, item.endDate, df)
+                : '';
+            final line = [inst, degreeLine, loc, range].where((s) => s.trim().isNotEmpty).join(' | ');
+            if (line.isNotEmpty) buf.writeln(line);
+            if (item.isVisible('gpa') && item.gpa.trim().isNotEmpty) {
+              buf.writeln('GPA: ${item.gpa.trim()}');
+            }
+            if (item.isVisible('highlights')) {
+              for (final h in item.highlights) {
+                if (h.trim().isNotEmpty) buf.writeln('• ${h.trim()}');
+              }
             }
           }
           break;
@@ -78,9 +97,10 @@ class PlainTextExporter {
           buf.writeln(heading);
           buf.writeln('-' * heading.length);
           for (final g in doc.skills) {
+            if (!g.isVisible('items')) continue;
             final items = g.items.where((s) => s.trim().isNotEmpty).join(', ');
             if (items.isEmpty) continue;
-            if (g.category.trim().isNotEmpty) {
+            if (g.isVisible('category') && g.category.trim().isNotEmpty) {
               buf.writeln('${g.category.trim()}: $items');
             } else {
               buf.writeln(items);
@@ -94,12 +114,17 @@ class PlainTextExporter {
           buf.writeln(heading);
           buf.writeln('-' * heading.length);
           for (final p in doc.projects) {
-            final range = DateFormatter.formatRange(p.startDate, p.endDate, df);
-            buf.writeln([p.name, p.role, p.technologies, range, p.link]
-                .where((s) => s.trim().isNotEmpty)
-                .join(' | '));
-            for (final b in p.bullets) {
-              if (b.trim().isNotEmpty) buf.writeln('• ${b.trim()}');
+            final name = p.isVisible('name') ? p.name : '';
+            final role = p.isVisible('role') ? p.role : '';
+            final tech = p.isVisible('technologies') ? p.technologies : '';
+            final link = p.isVisible('link') ? p.link : '';
+            final range = p.isVisible('date') ? DateFormatter.formatRange(p.startDate, p.endDate, df) : '';
+            final line = [name, role, tech, range, link].where((s) => s.trim().isNotEmpty).join(' | ');
+            if (line.isNotEmpty) buf.writeln(line);
+            if (p.isVisible('bullets')) {
+              for (final b in p.bullets) {
+                if (b.trim().isNotEmpty) buf.writeln('• ${b.trim()}');
+              }
             }
           }
           break;
@@ -110,10 +135,14 @@ class PlainTextExporter {
           buf.writeln(heading);
           buf.writeln('-' * heading.length);
           for (final c in doc.certifications) {
-            final idPart = c.credentialId.trim().isNotEmpty ? 'ID: ${c.credentialId.trim()}' : '';
-            buf.writeln([c.name, c.issuer, DateFormatter.format(c.date, df), idPart]
-                .where((s) => s.trim().isNotEmpty)
-                .join(' | '));
+            final name = c.isVisible('name') ? c.name : '';
+            final issuer = c.isVisible('issuer') ? c.issuer : '';
+            final date = c.isVisible('date') ? DateFormatter.format(c.date, df) : '';
+            final idPart = (c.isVisible('credentialId') && c.credentialId.trim().isNotEmpty)
+                ? 'ID: ${c.credentialId.trim()}'
+                : '';
+            final line = [name, issuer, date, idPart].where((s) => s.trim().isNotEmpty).join(' | ');
+            if (line.isNotEmpty) buf.writeln(line);
           }
           break;
 
@@ -123,10 +152,14 @@ class PlainTextExporter {
           buf.writeln(heading);
           buf.writeln('-' * heading.length);
           for (final a in doc.awards) {
-            buf.writeln([a.title, a.issuer, DateFormatter.format(a.date, df)]
-                .where((s) => s.trim().isNotEmpty)
-                .join(' | '));
-            if (a.description.trim().isNotEmpty) buf.writeln(a.description.trim());
+            final title = a.isVisible('title') ? a.title : '';
+            final issuer = a.isVisible('issuer') ? a.issuer : '';
+            final date = a.isVisible('date') ? DateFormatter.format(a.date, df) : '';
+            final line = [title, issuer, date].where((s) => s.trim().isNotEmpty).join(' | ');
+            if (line.isNotEmpty) buf.writeln(line);
+            if (a.isVisible('description') && a.description.trim().isNotEmpty) {
+              buf.writeln(a.description.trim());
+            }
           }
           break;
 
@@ -137,7 +170,9 @@ class PlainTextExporter {
           buf.writeln('-' * heading.length);
           buf.writeln(doc.languages
               .where((l) => l.name.trim().isNotEmpty)
-              .map((l) => l.proficiency.trim().isNotEmpty ? '${l.name.trim()} (${l.proficiency.trim()})' : l.name.trim())
+              .map((l) => (l.isVisible('proficiency') && l.proficiency.trim().isNotEmpty)
+                  ? '${l.name.trim()} (${l.proficiency.trim()})'
+                  : l.name.trim())
               .join(', '));
           break;
 
@@ -147,10 +182,15 @@ class PlainTextExporter {
           buf.writeln(heading);
           buf.writeln('-' * heading.length);
           for (final pub in doc.publications) {
-            buf.writeln([pub.title, pub.publisher, DateFormatter.format(pub.date, df), pub.link]
-                .where((s) => s.trim().isNotEmpty)
-                .join(' | '));
-            if (pub.summary.trim().isNotEmpty) buf.writeln(pub.summary.trim());
+            final title = pub.isVisible('title') ? pub.title : '';
+            final publisher = pub.isVisible('publisher') ? pub.publisher : '';
+            final date = pub.isVisible('date') ? DateFormatter.format(pub.date, df) : '';
+            final link = pub.isVisible('link') ? pub.link : '';
+            final line = [title, publisher, date, link].where((s) => s.trim().isNotEmpty).join(' | ');
+            if (line.isNotEmpty) buf.writeln(line);
+            if (pub.isVisible('summary') && pub.summary.trim().isNotEmpty) {
+              buf.writeln(pub.summary.trim());
+            }
           }
           break;
 
@@ -160,12 +200,16 @@ class PlainTextExporter {
           buf.writeln(heading);
           buf.writeln('-' * heading.length);
           for (final v in doc.volunteer) {
-            final range = DateFormatter.formatRange(v.startDate, v.endDate, df);
-            buf.writeln([v.role, v.organization, v.location, range]
-                .where((s) => s.trim().isNotEmpty)
-                .join(' | '));
-            for (final b in v.bullets) {
-              if (b.trim().isNotEmpty) buf.writeln('• ${b.trim()}');
+            final role = v.isVisible('role') ? v.role : '';
+            final org = v.isVisible('organization') ? v.organization : '';
+            final loc = v.isVisible('location') ? v.location : '';
+            final range = v.isVisible('date') ? DateFormatter.formatRange(v.startDate, v.endDate, df) : '';
+            final line = [role, org, loc, range].where((s) => s.trim().isNotEmpty).join(' | ');
+            if (line.isNotEmpty) buf.writeln(line);
+            if (v.isVisible('bullets')) {
+              for (final b in v.bullets) {
+                if (b.trim().isNotEmpty) buf.writeln('• ${b.trim()}');
+              }
             }
           }
           break;
@@ -177,11 +221,15 @@ class PlainTextExporter {
           buf.writeln(heading);
           buf.writeln('-' * heading.length);
           for (final it in cs.items) {
-            buf.writeln([it.heading, it.subheading, DateFormatter.format(it.date, df)]
-                .where((s) => s.trim().isNotEmpty)
-                .join(' | '));
-            for (final b in it.bullets) {
-              if (b.trim().isNotEmpty) buf.writeln('• ${b.trim()}');
+            final h = it.isVisible('heading') ? it.heading : '';
+            final sh = it.isVisible('subheading') ? it.subheading : '';
+            final d = it.isVisible('date') ? DateFormatter.format(it.date, df) : '';
+            final line = [h, sh, d].where((s) => s.trim().isNotEmpty).join(' | ');
+            if (line.isNotEmpty) buf.writeln(line);
+            if (it.isVisible('bullets')) {
+              for (final b in it.bullets) {
+                if (b.trim().isNotEmpty) buf.writeln('• ${b.trim()}');
+              }
             }
           }
           break;
@@ -193,7 +241,7 @@ class PlainTextExporter {
 
   static String exportCoverLetter(CoverLetterDocument letter, ContactInfo contact) {
     final buf = StringBuffer();
-    if (contact.fullName.trim().isNotEmpty) buf.writeln(contact.fullName.trim());
+    if (contact.visibleFullName.trim().isNotEmpty) buf.writeln(contact.visibleFullName.trim());
     final contacts = contact.contactLineItems;
     if (contacts.isNotEmpty) buf.writeln(contacts.join(' | '));
     buf.writeln();
@@ -219,7 +267,7 @@ class PlainTextExporter {
       buf.writeln();
     }
     if (letter.closing.trim().isNotEmpty) buf.writeln(letter.closing.trim());
-    if (contact.fullName.trim().isNotEmpty) buf.writeln(contact.fullName.trim());
+    if (contact.visibleFullName.trim().isNotEmpty) buf.writeln(contact.visibleFullName.trim());
     return buf.toString().trim();
   }
 }

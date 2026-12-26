@@ -105,6 +105,26 @@ extension ResumeDateFormatX on ResumeDateFormat {
   }
 }
 
+/// Shared helper for per-field hide/show toggles across every resume model.
+class FieldVisibility {
+  static bool isVisible(List<String> hiddenFields, String key) => !hiddenFields.contains(key);
+
+  static List<String> toggle(List<String> hiddenFields, String key) {
+    final next = [...hiddenFields];
+    if (next.contains(key)) {
+      next.remove(key);
+    } else {
+      next.add(key);
+    }
+    return next;
+  }
+
+  static List<String> parse(dynamic raw) {
+    if (raw is List) return raw.map((e) => e.toString()).toList();
+    return const [];
+  }
+}
+
 class ContactInfo {
   final String fullName;
   final String headline;
@@ -115,6 +135,7 @@ class ContactInfo {
   final String linkedin;
   final String github;
   final String extraLink;
+  final List<String> hiddenFields;
 
   const ContactInfo({
     this.fullName = '',
@@ -126,7 +147,13 @@ class ContactInfo {
     this.linkedin = '',
     this.github = '',
     this.extraLink = '',
+    this.hiddenFields = const [],
   });
+
+  bool isVisible(String field) => FieldVisibility.isVisible(hiddenFields, field);
+
+  String get visibleFullName => isVisible('fullName') ? fullName : '';
+  String get visibleHeadline => isVisible('headline') ? headline : '';
 
   ContactInfo copyWith({
     String? fullName,
@@ -138,6 +165,7 @@ class ContactInfo {
     String? linkedin,
     String? github,
     String? extraLink,
+    List<String>? hiddenFields,
   }) {
     return ContactInfo(
       fullName: fullName ?? this.fullName,
@@ -149,17 +177,21 @@ class ContactInfo {
       linkedin: linkedin ?? this.linkedin,
       github: github ?? this.github,
       extraLink: extraLink ?? this.extraLink,
+      hiddenFields: hiddenFields ?? this.hiddenFields,
     );
   }
 
+  ContactInfo toggleField(String field) =>
+      copyWith(hiddenFields: FieldVisibility.toggle(hiddenFields, field));
+
   List<String> get contactLineItems => [
-        email,
-        phone,
-        location,
-        linkedin,
-        github,
-        website,
-        extraLink,
+        if (isVisible('email')) email,
+        if (isVisible('phone')) phone,
+        if (isVisible('location')) location,
+        if (isVisible('linkedin')) linkedin,
+        if (isVisible('github')) github,
+        if (isVisible('website')) website,
+        if (isVisible('extraLink')) extraLink,
       ].where((s) => s.trim().isNotEmpty).toList();
 
   Map<String, dynamic> toJson() => {
@@ -172,6 +204,7 @@ class ContactInfo {
         'linkedin': linkedin,
         'github': github,
         'extraLink': extraLink,
+        'hiddenFields': hiddenFields,
       };
 
   factory ContactInfo.fromJson(Map<String, dynamic> json) => ContactInfo(
@@ -184,6 +217,7 @@ class ContactInfo {
         linkedin: json['linkedin'] as String? ?? '',
         github: json['github'] as String? ?? '',
         extraLink: json['extraLink'] as String? ?? '',
+        hiddenFields: FieldVisibility.parse(json['hiddenFields']),
       );
 }
 
@@ -196,6 +230,7 @@ class ExperienceItem {
   final String endDate;
   final bool isCurrent;
   final List<String> bullets;
+  final List<String> hiddenFields;
 
   const ExperienceItem({
     required this.id,
@@ -206,7 +241,10 @@ class ExperienceItem {
     this.endDate = '',
     this.isCurrent = false,
     this.bullets = const [],
+    this.hiddenFields = const [],
   });
+
+  bool isVisible(String field) => FieldVisibility.isVisible(hiddenFields, field);
 
   ExperienceItem copyWith({
     String? id,
@@ -217,6 +255,7 @@ class ExperienceItem {
     String? endDate,
     bool? isCurrent,
     List<String>? bullets,
+    List<String>? hiddenFields,
   }) {
     return ExperienceItem(
       id: id ?? this.id,
@@ -227,8 +266,12 @@ class ExperienceItem {
       endDate: endDate ?? this.endDate,
       isCurrent: isCurrent ?? this.isCurrent,
       bullets: bullets ?? this.bullets,
+      hiddenFields: hiddenFields ?? this.hiddenFields,
     );
   }
+
+  ExperienceItem toggleField(String field) =>
+      copyWith(hiddenFields: FieldVisibility.toggle(hiddenFields, field));
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -239,6 +282,7 @@ class ExperienceItem {
         'endDate': endDate,
         'isCurrent': isCurrent,
         'bullets': bullets,
+        'hiddenFields': hiddenFields,
       };
 
   factory ExperienceItem.fromJson(Map<String, dynamic> json) => ExperienceItem(
@@ -250,6 +294,7 @@ class ExperienceItem {
         endDate: json['endDate'] as String? ?? '',
         isCurrent: json['isCurrent'] as bool? ?? false,
         bullets: (json['bullets'] as List<dynamic>? ?? []).map((e) => e.toString()).toList(),
+        hiddenFields: FieldVisibility.parse(json['hiddenFields']),
       );
 }
 
@@ -263,6 +308,7 @@ class EducationItem {
   final String endDate;
   final String gpa;
   final List<String> highlights;
+  final List<String> hiddenFields;
 
   const EducationItem({
     required this.id,
@@ -274,7 +320,10 @@ class EducationItem {
     this.endDate = '',
     this.gpa = '',
     this.highlights = const [],
+    this.hiddenFields = const [],
   });
+
+  bool isVisible(String f) => FieldVisibility.isVisible(hiddenFields, f);
 
   EducationItem copyWith({
     String? id,
@@ -286,6 +335,7 @@ class EducationItem {
     String? endDate,
     String? gpa,
     List<String>? highlights,
+    List<String>? hiddenFields,
   }) {
     return EducationItem(
       id: id ?? this.id,
@@ -297,8 +347,12 @@ class EducationItem {
       endDate: endDate ?? this.endDate,
       gpa: gpa ?? this.gpa,
       highlights: highlights ?? this.highlights,
+      hiddenFields: hiddenFields ?? this.hiddenFields,
     );
   }
+
+  EducationItem toggleField(String f) =>
+      copyWith(hiddenFields: FieldVisibility.toggle(hiddenFields, f));
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -310,6 +364,7 @@ class EducationItem {
         'endDate': endDate,
         'gpa': gpa,
         'highlights': highlights,
+        'hiddenFields': hiddenFields,
       };
 
   factory EducationItem.fromJson(Map<String, dynamic> json) => EducationItem(
@@ -322,6 +377,7 @@ class EducationItem {
         endDate: json['endDate'] as String? ?? '',
         gpa: json['gpa'] as String? ?? '',
         highlights: (json['highlights'] as List<dynamic>? ?? []).map((e) => e.toString()).toList(),
+        hiddenFields: FieldVisibility.parse(json['hiddenFields']),
       );
 }
 
@@ -329,29 +385,45 @@ class SkillGroup {
   final String id;
   final String category;
   final List<String> items;
+  final List<String> hiddenFields;
 
   const SkillGroup({
     required this.id,
     this.category = '',
     this.items = const [],
+    this.hiddenFields = const [],
   });
 
-  SkillGroup copyWith({String? id, String? category, List<String>? items}) => SkillGroup(
+  bool isVisible(String field) => FieldVisibility.isVisible(hiddenFields, field);
+
+  SkillGroup copyWith({
+    String? id,
+    String? category,
+    List<String>? items,
+    List<String>? hiddenFields,
+  }) =>
+      SkillGroup(
         id: id ?? this.id,
         category: category ?? this.category,
         items: items ?? this.items,
+        hiddenFields: hiddenFields ?? this.hiddenFields,
       );
+
+  SkillGroup toggleField(String field) =>
+      copyWith(hiddenFields: FieldVisibility.toggle(hiddenFields, field));
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'category': category,
         'items': items,
+        'hiddenFields': hiddenFields,
       };
 
   factory SkillGroup.fromJson(Map<String, dynamic> json) => SkillGroup(
         id: json['id'] as String? ?? '',
         category: json['category'] as String? ?? '',
         items: (json['items'] as List<dynamic>? ?? []).map((e) => e.toString()).toList(),
+        hiddenFields: FieldVisibility.parse(json['hiddenFields']),
       );
 }
 
@@ -364,6 +436,7 @@ class ProjectItem {
   final String startDate;
   final String endDate;
   final List<String> bullets;
+  final List<String> hiddenFields;
 
   const ProjectItem({
     required this.id,
@@ -374,7 +447,10 @@ class ProjectItem {
     this.startDate = '',
     this.endDate = '',
     this.bullets = const [],
+    this.hiddenFields = const [],
   });
+
+  bool isVisible(String field) => FieldVisibility.isVisible(hiddenFields, field);
 
   ProjectItem copyWith({
     String? id,
@@ -385,6 +461,7 @@ class ProjectItem {
     String? startDate,
     String? endDate,
     List<String>? bullets,
+    List<String>? hiddenFields,
   }) =>
       ProjectItem(
         id: id ?? this.id,
@@ -395,7 +472,11 @@ class ProjectItem {
         startDate: startDate ?? this.startDate,
         endDate: endDate ?? this.endDate,
         bullets: bullets ?? this.bullets,
+        hiddenFields: hiddenFields ?? this.hiddenFields,
       );
+
+  ProjectItem toggleField(String field) =>
+      copyWith(hiddenFields: FieldVisibility.toggle(hiddenFields, field));
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -406,6 +487,7 @@ class ProjectItem {
         'startDate': startDate,
         'endDate': endDate,
         'bullets': bullets,
+        'hiddenFields': hiddenFields,
       };
 
   factory ProjectItem.fromJson(Map<String, dynamic> json) => ProjectItem(
@@ -417,6 +499,7 @@ class ProjectItem {
         startDate: json['startDate'] as String? ?? '',
         endDate: json['endDate'] as String? ?? '',
         bullets: (json['bullets'] as List<dynamic>? ?? []).map((e) => e.toString()).toList(),
+        hiddenFields: FieldVisibility.parse(json['hiddenFields']),
       );
 }
 
@@ -427,6 +510,7 @@ class CertificationItem {
   final String date;
   final String credentialId;
   final String link;
+  final List<String> hiddenFields;
 
   const CertificationItem({
     required this.id,
@@ -435,7 +519,10 @@ class CertificationItem {
     this.date = '',
     this.credentialId = '',
     this.link = '',
+    this.hiddenFields = const [],
   });
+
+  bool isVisible(String field) => FieldVisibility.isVisible(hiddenFields, field);
 
   CertificationItem copyWith({
     String? id,
@@ -444,6 +531,7 @@ class CertificationItem {
     String? date,
     String? credentialId,
     String? link,
+    List<String>? hiddenFields,
   }) =>
       CertificationItem(
         id: id ?? this.id,
@@ -452,7 +540,11 @@ class CertificationItem {
         date: date ?? this.date,
         credentialId: credentialId ?? this.credentialId,
         link: link ?? this.link,
+        hiddenFields: hiddenFields ?? this.hiddenFields,
       );
+
+  CertificationItem toggleField(String field) =>
+      copyWith(hiddenFields: FieldVisibility.toggle(hiddenFields, field));
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -461,6 +553,7 @@ class CertificationItem {
         'date': date,
         'credentialId': credentialId,
         'link': link,
+        'hiddenFields': hiddenFields,
       };
 
   factory CertificationItem.fromJson(Map<String, dynamic> json) => CertificationItem(
@@ -470,6 +563,7 @@ class CertificationItem {
         date: json['date'] as String? ?? '',
         credentialId: json['credentialId'] as String? ?? '',
         link: json['link'] as String? ?? '',
+        hiddenFields: FieldVisibility.parse(json['hiddenFields']),
       );
 }
 
@@ -479,6 +573,7 @@ class AwardItem {
   final String issuer;
   final String date;
   final String description;
+  final List<String> hiddenFields;
 
   const AwardItem({
     required this.id,
@@ -486,15 +581,30 @@ class AwardItem {
     this.issuer = '',
     this.date = '',
     this.description = '',
+    this.hiddenFields = const [],
   });
 
-  AwardItem copyWith({String? id, String? title, String? issuer, String? date, String? description}) => AwardItem(
+  bool isVisible(String field) => FieldVisibility.isVisible(hiddenFields, field);
+
+  AwardItem copyWith({
+    String? id,
+    String? title,
+    String? issuer,
+    String? date,
+    String? description,
+    List<String>? hiddenFields,
+  }) =>
+      AwardItem(
         id: id ?? this.id,
         title: title ?? this.title,
         issuer: issuer ?? this.issuer,
         date: date ?? this.date,
         description: description ?? this.description,
+        hiddenFields: hiddenFields ?? this.hiddenFields,
       );
+
+  AwardItem toggleField(String field) =>
+      copyWith(hiddenFields: FieldVisibility.toggle(hiddenFields, field));
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -502,6 +612,7 @@ class AwardItem {
         'issuer': issuer,
         'date': date,
         'description': description,
+        'hiddenFields': hiddenFields,
       };
 
   factory AwardItem.fromJson(Map<String, dynamic> json) => AwardItem(
@@ -510,6 +621,7 @@ class AwardItem {
         issuer: json['issuer'] as String? ?? '',
         date: json['date'] as String? ?? '',
         description: json['description'] as String? ?? '',
+        hiddenFields: FieldVisibility.parse(json['hiddenFields']),
       );
 }
 
@@ -517,29 +629,45 @@ class LanguageItem {
   final String id;
   final String name;
   final String proficiency;
+  final List<String> hiddenFields;
 
   const LanguageItem({
     required this.id,
     this.name = '',
     this.proficiency = 'Fluent',
+    this.hiddenFields = const [],
   });
 
-  LanguageItem copyWith({String? id, String? name, String? proficiency}) => LanguageItem(
+  bool isVisible(String field) => FieldVisibility.isVisible(hiddenFields, field);
+
+  LanguageItem copyWith({
+    String? id,
+    String? name,
+    String? proficiency,
+    List<String>? hiddenFields,
+  }) =>
+      LanguageItem(
         id: id ?? this.id,
         name: name ?? this.name,
         proficiency: proficiency ?? this.proficiency,
+        hiddenFields: hiddenFields ?? this.hiddenFields,
       );
+
+  LanguageItem toggleField(String field) =>
+      copyWith(hiddenFields: FieldVisibility.toggle(hiddenFields, field));
 
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
         'proficiency': proficiency,
+        'hiddenFields': hiddenFields,
       };
 
   factory LanguageItem.fromJson(Map<String, dynamic> json) => LanguageItem(
         id: json['id'] as String? ?? '',
         name: json['name'] as String? ?? '',
         proficiency: json['proficiency'] as String? ?? 'Fluent',
+        hiddenFields: FieldVisibility.parse(json['hiddenFields']),
       );
 }
 
@@ -550,6 +678,7 @@ class PublicationItem {
   final String date;
   final String link;
   final String summary;
+  final List<String> hiddenFields;
 
   const PublicationItem({
     required this.id,
@@ -558,7 +687,10 @@ class PublicationItem {
     this.date = '',
     this.link = '',
     this.summary = '',
+    this.hiddenFields = const [],
   });
+
+  bool isVisible(String field) => FieldVisibility.isVisible(hiddenFields, field);
 
   PublicationItem copyWith({
     String? id,
@@ -567,6 +699,7 @@ class PublicationItem {
     String? date,
     String? link,
     String? summary,
+    List<String>? hiddenFields,
   }) =>
       PublicationItem(
         id: id ?? this.id,
@@ -575,7 +708,11 @@ class PublicationItem {
         date: date ?? this.date,
         link: link ?? this.link,
         summary: summary ?? this.summary,
+        hiddenFields: hiddenFields ?? this.hiddenFields,
       );
+
+  PublicationItem toggleField(String field) =>
+      copyWith(hiddenFields: FieldVisibility.toggle(hiddenFields, field));
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -584,6 +721,7 @@ class PublicationItem {
         'date': date,
         'link': link,
         'summary': summary,
+        'hiddenFields': hiddenFields,
       };
 
   factory PublicationItem.fromJson(Map<String, dynamic> json) => PublicationItem(
@@ -593,6 +731,7 @@ class PublicationItem {
         date: json['date'] as String? ?? '',
         link: json['link'] as String? ?? '',
         summary: json['summary'] as String? ?? '',
+        hiddenFields: FieldVisibility.parse(json['hiddenFields']),
       );
 }
 
@@ -604,6 +743,7 @@ class VolunteerItem {
   final String startDate;
   final String endDate;
   final List<String> bullets;
+  final List<String> hiddenFields;
 
   const VolunteerItem({
     required this.id,
@@ -613,7 +753,10 @@ class VolunteerItem {
     this.startDate = '',
     this.endDate = '',
     this.bullets = const [],
+    this.hiddenFields = const [],
   });
+
+  bool isVisible(String field) => FieldVisibility.isVisible(hiddenFields, field);
 
   VolunteerItem copyWith({
     String? id,
@@ -623,6 +766,7 @@ class VolunteerItem {
     String? startDate,
     String? endDate,
     List<String>? bullets,
+    List<String>? hiddenFields,
   }) =>
       VolunteerItem(
         id: id ?? this.id,
@@ -632,7 +776,11 @@ class VolunteerItem {
         startDate: startDate ?? this.startDate,
         endDate: endDate ?? this.endDate,
         bullets: bullets ?? this.bullets,
+        hiddenFields: hiddenFields ?? this.hiddenFields,
       );
+
+  VolunteerItem toggleField(String field) =>
+      copyWith(hiddenFields: FieldVisibility.toggle(hiddenFields, field));
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -642,6 +790,7 @@ class VolunteerItem {
         'startDate': startDate,
         'endDate': endDate,
         'bullets': bullets,
+        'hiddenFields': hiddenFields,
       };
 
   factory VolunteerItem.fromJson(Map<String, dynamic> json) => VolunteerItem(
@@ -652,6 +801,7 @@ class VolunteerItem {
         startDate: json['startDate'] as String? ?? '',
         endDate: json['endDate'] as String? ?? '',
         bullets: (json['bullets'] as List<dynamic>? ?? []).map((e) => e.toString()).toList(),
+        hiddenFields: FieldVisibility.parse(json['hiddenFields']),
       );
 }
 
@@ -661,6 +811,7 @@ class CustomSectionItem {
   final String subheading;
   final String date;
   final List<String> bullets;
+  final List<String> hiddenFields;
 
   const CustomSectionItem({
     required this.id,
@@ -668,7 +819,10 @@ class CustomSectionItem {
     this.subheading = '',
     this.date = '',
     this.bullets = const [],
+    this.hiddenFields = const [],
   });
+
+  bool isVisible(String field) => FieldVisibility.isVisible(hiddenFields, field);
 
   CustomSectionItem copyWith({
     String? id,
@@ -676,6 +830,7 @@ class CustomSectionItem {
     String? subheading,
     String? date,
     List<String>? bullets,
+    List<String>? hiddenFields,
   }) =>
       CustomSectionItem(
         id: id ?? this.id,
@@ -683,7 +838,11 @@ class CustomSectionItem {
         subheading: subheading ?? this.subheading,
         date: date ?? this.date,
         bullets: bullets ?? this.bullets,
+        hiddenFields: hiddenFields ?? this.hiddenFields,
       );
+
+  CustomSectionItem toggleField(String field) =>
+      copyWith(hiddenFields: FieldVisibility.toggle(hiddenFields, field));
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -691,6 +850,7 @@ class CustomSectionItem {
         'subheading': subheading,
         'date': date,
         'bullets': bullets,
+        'hiddenFields': hiddenFields,
       };
 
   factory CustomSectionItem.fromJson(Map<String, dynamic> json) => CustomSectionItem(
@@ -699,6 +859,7 @@ class CustomSectionItem {
         subheading: json['subheading'] as String? ?? '',
         date: json['date'] as String? ?? '',
         bullets: (json['bullets'] as List<dynamic>? ?? []).map((e) => e.toString()).toList(),
+        hiddenFields: FieldVisibility.parse(json['hiddenFields']),
       );
 }
 
@@ -957,7 +1118,7 @@ class ResumeDocument {
   }
 
   Map<String, dynamic> toJson() => {
-        'schemaVersion': 1,
+        'schemaVersion': 2,
         'id': id,
         'title': title,
         'updatedAt': updatedAt.toIso8601String(),

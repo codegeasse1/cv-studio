@@ -162,10 +162,14 @@ class DocxGeneratorService {
     final df = doc.style.dateFormat;
 
     // Header
-    final name = doc.contact.fullName.trim().isEmpty ? 'Your Name' : doc.contact.fullName.trim();
-    buf.write(_p(text: name, font: font, halfPt: 40, bold: true, color: accent, spaceAfter: 30));
-    if (doc.contact.headline.trim().isNotEmpty) {
-      buf.write(_p(text: doc.contact.headline.trim(), font: font, halfPt: bodyHalfPt + 4, bold: true, spaceAfter: 40));
+    final name = doc.contact.visibleFullName.trim().isEmpty
+        ? (doc.contact.isVisible('fullName') ? 'Your Name' : '')
+        : doc.contact.visibleFullName.trim();
+    if (name.isNotEmpty) {
+      buf.write(_p(text: name, font: font, halfPt: 40, bold: true, color: accent, spaceAfter: 30));
+    }
+    if (doc.contact.visibleHeadline.trim().isNotEmpty) {
+      buf.write(_p(text: doc.contact.visibleHeadline.trim(), font: font, halfPt: bodyHalfPt + 4, bold: true, spaceAfter: 40));
     }
     final contacts = doc.contact.contactLineItems;
     if (contacts.isNotEmpty) {
@@ -206,20 +210,31 @@ class DocxGeneratorService {
           if (doc.experience.isEmpty) break;
           heading(meta.title);
           for (final e in doc.experience) {
-            final range = DateFormatter.formatRange(e.startDate, e.endDate, df, isCurrent: e.isCurrent);
-            buf.write(_entryRow(left: e.role, right: range, font: font, halfPt: bodyHalfPt + 1, bold: true));
-            buf.write(_entryRow(
-              left: e.company,
-              right: e.location,
-              font: font,
-              halfPt: bodyHalfPt,
-              italic: true,
-              leftColor: '4B5563',
-              spaceBefore: 0,
-              spaceAfter: 30,
-            ));
-            for (final b in e.bullets.where((b) => b.trim().isNotEmpty)) {
-              buf.write(_bullet(b, font, bodyHalfPt));
+            final role = e.isVisible('role') ? e.role : '';
+            final company = e.isVisible('company') ? e.company : '';
+            final loc = e.isVisible('location') ? e.location : '';
+            final range = e.isVisible('date')
+                ? DateFormatter.formatRange(e.startDate, e.endDate, df, isCurrent: e.isCurrent)
+                : '';
+            if (role.isNotEmpty || range.isNotEmpty) {
+              buf.write(_entryRow(left: role, right: range, font: font, halfPt: bodyHalfPt + 1, bold: true));
+            }
+            if (company.isNotEmpty || loc.isNotEmpty) {
+              buf.write(_entryRow(
+                left: company,
+                right: loc,
+                font: font,
+                halfPt: bodyHalfPt,
+                italic: true,
+                leftColor: '4B5563',
+                spaceBefore: 0,
+                spaceAfter: 30,
+              ));
+            }
+            if (e.isVisible('bullets')) {
+              for (final b in e.bullets.where((b) => b.trim().isNotEmpty)) {
+                buf.write(_bullet(b, font, bodyHalfPt));
+              }
             }
           }
           break;
@@ -228,32 +243,48 @@ class DocxGeneratorService {
           if (doc.education.isEmpty) break;
           heading(meta.title);
           for (final ed in doc.education) {
-            final range = DateFormatter.formatRange(ed.startDate, ed.endDate, df);
-            final deg = [ed.degree, ed.field].where((s) => s.trim().isNotEmpty).join(' in ');
-            buf.write(_entryRow(left: ed.institution, right: range, font: font, halfPt: bodyHalfPt + 1, bold: true));
-            buf.write(_entryRow(
-              left: ed.gpa.trim().isNotEmpty ? '$deg  |  GPA: ${ed.gpa.trim()}' : deg,
-              right: ed.location,
-              font: font,
-              halfPt: bodyHalfPt,
-              italic: true,
-              leftColor: '4B5563',
-              spaceBefore: 0,
-              spaceAfter: 30,
-            ));
-            for (final h in ed.highlights.where((h) => h.trim().isNotEmpty)) {
-              buf.write(_bullet(h, font, bodyHalfPt));
+            final inst = ed.isVisible('institution') ? ed.institution : '';
+            final range = ed.isVisible('date') ? DateFormatter.formatRange(ed.startDate, ed.endDate, df) : '';
+            final deg = ed.isVisible('degree')
+                ? [ed.degree, ed.field].where((s) => s.trim().isNotEmpty).join(' in ')
+                : '';
+            final loc = ed.isVisible('location') ? ed.location : '';
+            final showGpa = ed.isVisible('gpa') && ed.gpa.trim().isNotEmpty;
+            if (inst.isNotEmpty || range.isNotEmpty) {
+              buf.write(_entryRow(left: inst, right: range, font: font, halfPt: bodyHalfPt + 1, bold: true));
+            }
+            final leftSub = showGpa
+                ? (deg.isNotEmpty ? '$deg  |  GPA: ${ed.gpa.trim()}' : 'GPA: ${ed.gpa.trim()}')
+                : deg;
+            if (leftSub.isNotEmpty || loc.isNotEmpty) {
+              buf.write(_entryRow(
+                left: leftSub,
+                right: loc,
+                font: font,
+                halfPt: bodyHalfPt,
+                italic: true,
+                leftColor: '4B5563',
+                spaceBefore: 0,
+                spaceAfter: 30,
+              ));
+            }
+            if (ed.isVisible('highlights')) {
+              for (final h in ed.highlights.where((h) => h.trim().isNotEmpty)) {
+                buf.write(_bullet(h, font, bodyHalfPt));
+              }
             }
           }
           break;
 
         case SectionType.skills:
-          final groups = doc.skills.where((g) => g.items.any((s) => s.trim().isNotEmpty)).toList();
+          final groups = doc.skills.where((g) => g.isVisible('items') && g.items.any((s) => s.trim().isNotEmpty)).toList();
           if (groups.isEmpty) break;
           heading(meta.title);
           for (final g in groups) {
             final joined = g.items.where((s) => s.trim().isNotEmpty).join(', ');
-            final text = g.category.trim().isNotEmpty ? '${g.category.trim()}: $joined' : joined;
+            final text = (g.isVisible('category') && g.category.trim().isNotEmpty)
+                ? '${g.category.trim()}: $joined'
+                : joined;
             buf.write(_p(text: text, font: font, halfPt: bodyHalfPt, spaceAfter: 40));
           }
           break;
@@ -262,14 +293,23 @@ class DocxGeneratorService {
           if (doc.projects.isEmpty) break;
           heading(meta.title);
           for (final p in doc.projects) {
-            final range = DateFormatter.formatRange(p.startDate, p.endDate, df);
-            buf.write(_entryRow(left: p.name, right: range, font: font, halfPt: bodyHalfPt + 1, bold: true));
-            final sub = [p.role, p.technologies, p.link].where((s) => s.trim().isNotEmpty).join(' | ');
+            final name = p.isVisible('name') ? p.name : '';
+            final range = p.isVisible('date') ? DateFormatter.formatRange(p.startDate, p.endDate, df) : '';
+            if (name.isNotEmpty || range.isNotEmpty) {
+              buf.write(_entryRow(left: name, right: range, font: font, halfPt: bodyHalfPt + 1, bold: true));
+            }
+            final sub = [
+              if (p.isVisible('role')) p.role,
+              if (p.isVisible('technologies')) p.technologies,
+              if (p.isVisible('link')) p.link,
+            ].where((s) => s.trim().isNotEmpty).join(' | ');
             if (sub.isNotEmpty) {
               buf.write(_p(text: sub, font: font, halfPt: bodyHalfPt - 1, italic: true, color: '4B5563', spaceAfter: 25));
             }
-            for (final b in p.bullets.where((b) => b.trim().isNotEmpty)) {
-              buf.write(_bullet(b, font, bodyHalfPt));
+            if (p.isVisible('bullets')) {
+              for (final b in p.bullets.where((b) => b.trim().isNotEmpty)) {
+                buf.write(_bullet(b, font, bodyHalfPt));
+              }
             }
           }
           break;
@@ -279,11 +319,14 @@ class DocxGeneratorService {
           heading(meta.title);
           for (final c in doc.certifications) {
             final left = [
-              c.name,
-              if (c.issuer.trim().isNotEmpty) c.issuer.trim(),
-              if (c.credentialId.trim().isNotEmpty) 'ID: ${c.credentialId.trim()}',
-            ].join(' — ');
-            buf.write(_entryRow(left: left, right: DateFormatter.format(c.date, df), font: font, halfPt: bodyHalfPt));
+              if (c.isVisible('name')) c.name,
+              if (c.isVisible('issuer') && c.issuer.trim().isNotEmpty) c.issuer.trim(),
+              if (c.isVisible('credentialId') && c.credentialId.trim().isNotEmpty) 'ID: ${c.credentialId.trim()}',
+            ].where((s) => s.trim().isNotEmpty).join(' — ');
+            final right = c.isVisible('date') ? DateFormatter.format(c.date, df) : '';
+            if (left.isNotEmpty || right.isNotEmpty) {
+              buf.write(_entryRow(left: left, right: right, font: font, halfPt: bodyHalfPt));
+            }
           }
           break;
 
@@ -291,14 +334,15 @@ class DocxGeneratorService {
           if (doc.awards.isEmpty) break;
           heading(meta.title);
           for (final a in doc.awards) {
-            buf.write(_entryRow(
-              left: [a.title, a.issuer].where((s) => s.trim().isNotEmpty).join(' — '),
-              right: DateFormatter.format(a.date, df),
-              font: font,
-              halfPt: bodyHalfPt,
-              bold: true,
-            ));
-            if (a.description.trim().isNotEmpty) {
+            final left = [
+              if (a.isVisible('title')) a.title,
+              if (a.isVisible('issuer')) a.issuer,
+            ].where((s) => s.trim().isNotEmpty).join(' — ');
+            final right = a.isVisible('date') ? DateFormatter.format(a.date, df) : '';
+            if (left.isNotEmpty || right.isNotEmpty) {
+              buf.write(_entryRow(left: left, right: right, font: font, halfPt: bodyHalfPt, bold: true));
+            }
+            if (a.isVisible('description') && a.description.trim().isNotEmpty) {
               buf.write(_p(text: a.description.trim(), font: font, halfPt: bodyHalfPt, spaceAfter: 40));
             }
           }
@@ -310,7 +354,9 @@ class DocxGeneratorService {
           heading(meta.title);
           buf.write(_p(
             text: items
-                .map((l) => l.proficiency.trim().isNotEmpty ? '${l.name.trim()} (${l.proficiency.trim()})' : l.name.trim())
+                .map((l) => (l.isVisible('proficiency') && l.proficiency.trim().isNotEmpty)
+                    ? '${l.name.trim()} (${l.proficiency.trim()})'
+                    : l.name.trim())
                 .join('  •  '),
             font: font,
             halfPt: bodyHalfPt,
@@ -321,14 +367,15 @@ class DocxGeneratorService {
           if (doc.publications.isEmpty) break;
           heading(meta.title);
           for (final pub in doc.publications) {
-            buf.write(_entryRow(
-              left: [pub.title, pub.publisher].where((s) => s.trim().isNotEmpty).join(' — '),
-              right: DateFormatter.format(pub.date, df),
-              font: font,
-              halfPt: bodyHalfPt,
-              bold: true,
-            ));
-            if (pub.summary.trim().isNotEmpty) {
+            final left = [
+              if (pub.isVisible('title')) pub.title,
+              if (pub.isVisible('publisher')) pub.publisher,
+            ].where((s) => s.trim().isNotEmpty).join(' — ');
+            final right = pub.isVisible('date') ? DateFormatter.format(pub.date, df) : '';
+            if (left.isNotEmpty || right.isNotEmpty) {
+              buf.write(_entryRow(left: left, right: right, font: font, halfPt: bodyHalfPt, bold: true));
+            }
+            if (pub.isVisible('summary') && pub.summary.trim().isNotEmpty) {
               buf.write(_p(text: pub.summary.trim(), font: font, halfPt: bodyHalfPt, spaceAfter: 40));
             }
           }
@@ -338,20 +385,29 @@ class DocxGeneratorService {
           if (doc.volunteer.isEmpty) break;
           heading(meta.title);
           for (final v in doc.volunteer) {
-            final range = DateFormatter.formatRange(v.startDate, v.endDate, df);
-            buf.write(_entryRow(left: v.role, right: range, font: font, halfPt: bodyHalfPt + 1, bold: true));
-            buf.write(_entryRow(
-              left: v.organization,
-              right: v.location,
-              font: font,
-              halfPt: bodyHalfPt,
-              italic: true,
-              leftColor: '4B5563',
-              spaceBefore: 0,
-              spaceAfter: 30,
-            ));
-            for (final b in v.bullets.where((b) => b.trim().isNotEmpty)) {
-              buf.write(_bullet(b, font, bodyHalfPt));
+            final role = v.isVisible('role') ? v.role : '';
+            final org = v.isVisible('organization') ? v.organization : '';
+            final loc = v.isVisible('location') ? v.location : '';
+            final range = v.isVisible('date') ? DateFormatter.formatRange(v.startDate, v.endDate, df) : '';
+            if (role.isNotEmpty || range.isNotEmpty) {
+              buf.write(_entryRow(left: role, right: range, font: font, halfPt: bodyHalfPt + 1, bold: true));
+            }
+            if (org.isNotEmpty || loc.isNotEmpty) {
+              buf.write(_entryRow(
+                left: org,
+                right: loc,
+                font: font,
+                halfPt: bodyHalfPt,
+                italic: true,
+                leftColor: '4B5563',
+                spaceBefore: 0,
+                spaceAfter: 30,
+              ));
+            }
+            if (v.isVisible('bullets')) {
+              for (final b in v.bullets.where((b) => b.trim().isNotEmpty)) {
+                buf.write(_bullet(b, font, bodyHalfPt));
+              }
             }
           }
           break;
@@ -361,15 +417,18 @@ class DocxGeneratorService {
           if (cs == null || cs.items.isEmpty) break;
           heading(meta.title);
           for (final it in cs.items) {
-            buf.write(_entryRow(
-              left: [it.heading, it.subheading].where((s) => s.trim().isNotEmpty).join(' — '),
-              right: DateFormatter.format(it.date, df),
-              font: font,
-              halfPt: bodyHalfPt,
-              bold: true,
-            ));
-            for (final b in it.bullets.where((b) => b.trim().isNotEmpty)) {
-              buf.write(_bullet(b, font, bodyHalfPt));
+            final left = [
+              if (it.isVisible('heading')) it.heading,
+              if (it.isVisible('subheading')) it.subheading,
+            ].where((s) => s.trim().isNotEmpty).join(' — ');
+            final right = it.isVisible('date') ? DateFormatter.format(it.date, df) : '';
+            if (left.isNotEmpty || right.isNotEmpty) {
+              buf.write(_entryRow(left: left, right: right, font: font, halfPt: bodyHalfPt, bold: true));
+            }
+            if (it.isVisible('bullets')) {
+              for (final b in it.bullets.where((b) => b.trim().isNotEmpty)) {
+                buf.write(_bullet(b, font, bodyHalfPt));
+              }
             }
           }
           break;

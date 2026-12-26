@@ -56,11 +56,11 @@ class _AtsCheckerViewState extends State<AtsCheckerView> {
                 ),
                 const SizedBox(height: 14),
 
-                // Overall Score Card
+                // Overall Score Card (responsive for narrow phones)
                 AppCard(
-                  child: Row(
-                    children: [
-                      SizedBox(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final gauge = SizedBox(
                         width: 88,
                         height: 88,
                         child: Stack(
@@ -94,62 +94,78 @@ class _AtsCheckerViewState extends State<AtsCheckerView> {
                             ),
                           ],
                         ),
-                      ),
-                      const SizedBox(width: 18),
-                      Expanded(
-                        child: Column(
+                      );
+
+                      final details = Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            report.gradeLabel,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: scoreColor,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${report.wordCount} words  ·  ${report.bulletCount} bullets  ·  ${report.quantifiedBulletCount} quantified',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          for (final cat in report.categories)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: Row(
+                                children: [
+                                  SizedBox(
+                                    width: 78,
+                                    child: Text(cat.name, style: theme.textTheme.labelSmall),
+                                  ),
+                                  Expanded(
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(999),
+                                      child: LinearProgressIndicator(
+                                        value: cat.ratio,
+                                        minHeight: 7,
+                                        backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  SizedBox(
+                                    width: 40,
+                                    child: Text(
+                                      '${cat.score}/${cat.maxScore}',
+                                      textAlign: TextAlign.right,
+                                      style: theme.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w700),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      );
+
+                      if (constraints.maxWidth < 360) {
+                        return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              report.gradeLabel,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: scoreColor,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '${report.wordCount} words  ·  ${report.bulletCount} bullets  ·  ${report.quantifiedBulletCount} quantified with metrics',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            for (final cat in report.categories)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 6),
-                                child: Row(
-                                  children: [
-                                    SizedBox(
-                                      width: 82,
-                                      child: Text(cat.name, style: theme.textTheme.labelSmall),
-                                    ),
-                                    Expanded(
-                                      child: ClipRRect(
-                                        borderRadius: BorderRadius.circular(999),
-                                        child: LinearProgressIndicator(
-                                          value: cat.ratio,
-                                          minHeight: 6,
-                                          backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    SizedBox(
-                                      width: 40,
-                                      child: Text(
-                                        '${cat.score}/${cat.maxScore}',
-                                        textAlign: TextAlign.right,
-                                        style: theme.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w700),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
+                            Center(child: gauge),
+                            const SizedBox(height: 14),
+                            details,
                           ],
-                        ),
-                      ),
-                    ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          gauge,
+                          const SizedBox(width: 18),
+                          Expanded(child: details),
+                        ],
+                      );
+                    },
                   ),
                 ),
                 const SizedBox(height: 14),

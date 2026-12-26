@@ -9,7 +9,7 @@ class AppCard extends StatelessWidget {
     this.onTap,
     this.borderColor,
     this.backgroundColor,
-    this.radius = 14,
+    this.radius = 16,
   });
 
   final Widget child;
@@ -23,15 +23,30 @@ class AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = backgroundColor ?? (isDark ? const Color(0xFF111827) : Colors.white);
-    final border = borderColor ?? (isDark ? const Color(0xFF1F2937) : const Color(0xFFE2E8F0));
+    final bg = backgroundColor ?? (isDark ? const Color(0xFF101726) : Colors.white);
+    final border = borderColor ?? (isDark ? const Color(0xFF1F2B40) : const Color(0xFFE3E8F0));
 
-    final card = Container(
+    return Container(
       margin: margin,
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: border),
+        border: Border.all(color: border, width: borderColor != null ? 1.4 : 1.0),
+        boxShadow: isDark
+            ? [
+                BoxShadow(
+                  color: Colors.black.withAlpha(55),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ]
+            : [
+                BoxShadow(
+                  color: const Color(0xFF0F172A).withAlpha(12),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
       ),
       child: Material(
         color: Colors.transparent,
@@ -45,6 +60,5 @@ class AppCard extends StatelessWidget {
             : Padding(padding: padding, child: child),
       ),
     );
-    return card;
   }
 }

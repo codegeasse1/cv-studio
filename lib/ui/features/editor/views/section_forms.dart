@@ -21,12 +21,16 @@ class ContactForm extends StatelessWidget {
           id: '${doc.id}_name',
           label: 'Full Name',
           value: c.fullName,
+          isVisible: c.isVisible('fullName'),
+          onToggleVisible: () => update(c.toggleField('fullName')),
           onChanged: (v) => update(c.copyWith(fullName: v)),
         ),
         _Field(
           id: '${doc.id}_headline',
           label: 'Target Title / Headline',
           value: c.headline,
+          isVisible: c.isVisible('headline'),
+          onToggleVisible: () => update(c.toggleField('headline')),
           onChanged: (v) => update(c.copyWith(headline: v)),
         ),
         _Field(
@@ -34,6 +38,8 @@ class ContactForm extends StatelessWidget {
           label: 'Email',
           value: c.email,
           keyboardType: TextInputType.emailAddress,
+          isVisible: c.isVisible('email'),
+          onToggleVisible: () => update(c.toggleField('email')),
           onChanged: (v) => update(c.copyWith(email: v)),
         ),
         _Field(
@@ -41,30 +47,40 @@ class ContactForm extends StatelessWidget {
           label: 'Phone',
           value: c.phone,
           keyboardType: TextInputType.phone,
+          isVisible: c.isVisible('phone'),
+          onToggleVisible: () => update(c.toggleField('phone')),
           onChanged: (v) => update(c.copyWith(phone: v)),
         ),
         _Field(
           id: '${doc.id}_location',
           label: 'Location (City, State/Country)',
           value: c.location,
+          isVisible: c.isVisible('location'),
+          onToggleVisible: () => update(c.toggleField('location')),
           onChanged: (v) => update(c.copyWith(location: v)),
         ),
         _Field(
           id: '${doc.id}_linkedin',
           label: 'LinkedIn',
           value: c.linkedin,
+          isVisible: c.isVisible('linkedin'),
+          onToggleVisible: () => update(c.toggleField('linkedin')),
           onChanged: (v) => update(c.copyWith(linkedin: v)),
         ),
         _Field(
           id: '${doc.id}_github',
           label: 'GitHub',
           value: c.github,
+          isVisible: c.isVisible('github'),
+          onToggleVisible: () => update(c.toggleField('github')),
           onChanged: (v) => update(c.copyWith(github: v)),
         ),
         _Field(
           id: '${doc.id}_website',
           label: 'Portfolio / Website',
           value: c.website,
+          isVisible: c.isVisible('website'),
+          onToggleVisible: () => update(c.toggleField('website')),
           onChanged: (v) => update(c.copyWith(website: v)),
         ),
       ],
@@ -151,16 +167,17 @@ class _SummaryFormState extends State<SummaryForm> {
           ),
           onChanged: (v) => widget.viewModel.updateActiveResume(doc.copyWith(summary: v)),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         Row(
           children: [
-            Text(
-              '${doc.summary.trim().length} chars (ideal: 180–450)',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+            Expanded(
+              child: Text(
+                '${doc.summary.trim().length} chars (ideal: 180–450)',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+              ),
             ),
-            const Spacer(),
             FilledButton.tonalIcon(
               onPressed: _generating ? null : _generate,
               icon: _generating
@@ -188,7 +205,9 @@ class ExperienceForm extends StatelessWidget {
       children: [
         for (int i = 0; i < doc.experience.length; i++)
           _EntryBox(
-            title: doc.experience[i].role.isEmpty ? 'Role ${i + 1}' : '${doc.experience[i].role} · ${doc.experience[i].company}',
+            title: doc.experience[i].role.isEmpty
+                ? 'Role ${i + 1}'
+                : '${doc.experience[i].role}${doc.experience[i].company.isNotEmpty ? ' · ${doc.experience[i].company}' : ''}',
             onDelete: () => save([...doc.experience]..removeAt(i)),
             child: Column(
               children: [
@@ -198,6 +217,12 @@ class ExperienceForm extends StatelessWidget {
                       id: '${doc.experience[i].id}_role',
                       label: 'Job Title',
                       value: doc.experience[i].role,
+                      isVisible: doc.experience[i].isVisible('role'),
+                      onToggleVisible: () {
+                        final list = [...doc.experience];
+                        list[i] = list[i].toggleField('role');
+                        save(list);
+                      },
                       onChanged: (v) {
                         final list = [...doc.experience];
                         list[i] = list[i].copyWith(role: v);
@@ -208,6 +233,12 @@ class ExperienceForm extends StatelessWidget {
                       id: '${doc.experience[i].id}_company',
                       label: 'Company',
                       value: doc.experience[i].company,
+                      isVisible: doc.experience[i].isVisible('company'),
+                      onToggleVisible: () {
+                        final list = [...doc.experience];
+                        list[i] = list[i].toggleField('company');
+                        save(list);
+                      },
                       onChanged: (v) {
                         final list = [...doc.experience];
                         list[i] = list[i].copyWith(company: v);
@@ -218,6 +249,12 @@ class ExperienceForm extends StatelessWidget {
                       id: '${doc.experience[i].id}_loc',
                       label: 'Location',
                       value: doc.experience[i].location,
+                      isVisible: doc.experience[i].isVisible('location'),
+                      onToggleVisible: () {
+                        final list = [...doc.experience];
+                        list[i] = list[i].toggleField('location');
+                        save(list);
+                      },
                       onChanged: (v) {
                         final list = [...doc.experience];
                         list[i] = list[i].copyWith(location: v);
@@ -226,8 +263,14 @@ class ExperienceForm extends StatelessWidget {
                     ),
                     _Field(
                       id: '${doc.experience[i].id}_start',
-                      label: 'Start (e.g. 2022-04)',
+                      label: 'Start Date (e.g. 2022-04)',
                       value: doc.experience[i].startDate,
+                      isVisible: doc.experience[i].isVisible('date'),
+                      onToggleVisible: () {
+                        final list = [...doc.experience];
+                        list[i] = list[i].toggleField('date');
+                        save(list);
+                      },
                       onChanged: (v) {
                         final list = [...doc.experience];
                         list[i] = list[i].copyWith(startDate: v);
@@ -236,9 +279,10 @@ class ExperienceForm extends StatelessWidget {
                     ),
                     _Field(
                       id: '${doc.experience[i].id}_end',
-                      label: 'End (e.g. 2024-09)',
+                      label: 'End Date (e.g. 2024-09)',
                       value: doc.experience[i].endDate,
                       enabled: !doc.experience[i].isCurrent,
+                      isVisible: doc.experience[i].isVisible('date'),
                       onChanged: (v) {
                         final list = [...doc.experience];
                         list[i] = list[i].copyWith(endDate: v);
@@ -258,11 +302,17 @@ class ExperienceForm extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 BulletListEditor(
                   bullets: doc.experience[i].bullets,
                   viewModel: viewModel,
                   roleContext: '${doc.experience[i].role} at ${doc.experience[i].company}',
+                  isVisible: doc.experience[i].isVisible('bullets'),
+                  onToggleVisible: () {
+                    final list = [...doc.experience];
+                    list[i] = list[i].toggleField('bullets');
+                    save(list);
+                  },
                   onChanged: (bullets) {
                     final list = [...doc.experience];
                     list[i] = list[i].copyWith(bullets: bullets);
@@ -311,6 +361,12 @@ class EducationForm extends StatelessWidget {
                       id: '${doc.education[i].id}_inst',
                       label: 'Institution',
                       value: doc.education[i].institution,
+                      isVisible: doc.education[i].isVisible('institution'),
+                      onToggleVisible: () {
+                        final list = [...doc.education];
+                        list[i] = list[i].toggleField('institution');
+                        save(list);
+                      },
                       onChanged: (v) {
                         final list = [...doc.education];
                         list[i] = list[i].copyWith(institution: v);
@@ -321,6 +377,12 @@ class EducationForm extends StatelessWidget {
                       id: '${doc.education[i].id}_deg',
                       label: 'Degree (e.g. B.S.)',
                       value: doc.education[i].degree,
+                      isVisible: doc.education[i].isVisible('degree'),
+                      onToggleVisible: () {
+                        final list = [...doc.education];
+                        list[i] = list[i].toggleField('degree');
+                        save(list);
+                      },
                       onChanged: (v) {
                         final list = [...doc.education];
                         list[i] = list[i].copyWith(degree: v);
@@ -331,6 +393,7 @@ class EducationForm extends StatelessWidget {
                       id: '${doc.education[i].id}_field',
                       label: 'Field of Study',
                       value: doc.education[i].field,
+                      isVisible: doc.education[i].isVisible('degree'),
                       onChanged: (v) {
                         final list = [...doc.education];
                         list[i] = list[i].copyWith(field: v);
@@ -341,6 +404,12 @@ class EducationForm extends StatelessWidget {
                       id: '${doc.education[i].id}_loc',
                       label: 'Location',
                       value: doc.education[i].location,
+                      isVisible: doc.education[i].isVisible('location'),
+                      onToggleVisible: () {
+                        final list = [...doc.education];
+                        list[i] = list[i].toggleField('location');
+                        save(list);
+                      },
                       onChanged: (v) {
                         final list = [...doc.education];
                         list[i] = list[i].copyWith(location: v);
@@ -349,8 +418,14 @@ class EducationForm extends StatelessWidget {
                     ),
                     _Field(
                       id: '${doc.education[i].id}_start',
-                      label: 'Start (YYYY-MM)',
+                      label: 'Start Date (YYYY-MM)',
                       value: doc.education[i].startDate,
+                      isVisible: doc.education[i].isVisible('date'),
+                      onToggleVisible: () {
+                        final list = [...doc.education];
+                        list[i] = list[i].toggleField('date');
+                        save(list);
+                      },
                       onChanged: (v) {
                         final list = [...doc.education];
                         list[i] = list[i].copyWith(startDate: v);
@@ -359,8 +434,9 @@ class EducationForm extends StatelessWidget {
                     ),
                     _Field(
                       id: '${doc.education[i].id}_end',
-                      label: 'End (YYYY-MM)',
+                      label: 'End Date (YYYY-MM)',
                       value: doc.education[i].endDate,
+                      isVisible: doc.education[i].isVisible('date'),
                       onChanged: (v) {
                         final list = [...doc.education];
                         list[i] = list[i].copyWith(endDate: v);
@@ -371,6 +447,12 @@ class EducationForm extends StatelessWidget {
                       id: '${doc.education[i].id}_gpa',
                       label: 'GPA / Grade (optional)',
                       value: doc.education[i].gpa,
+                      isVisible: doc.education[i].isVisible('gpa'),
+                      onToggleVisible: () {
+                        final list = [...doc.education];
+                        list[i] = list[i].toggleField('gpa');
+                        save(list);
+                      },
                       onChanged: (v) {
                         final list = [...doc.education];
                         list[i] = list[i].copyWith(gpa: v);
@@ -379,12 +461,18 @@ class EducationForm extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 BulletListEditor(
                   label: 'Honors / Coursework',
                   bullets: doc.education[i].highlights,
                   viewModel: viewModel,
                   roleContext: doc.education[i].institution,
+                  isVisible: doc.education[i].isVisible('highlights'),
+                  onToggleVisible: () {
+                    final list = [...doc.education];
+                    list[i] = list[i].toggleField('highlights');
+                    save(list);
+                  },
                   onChanged: (h) {
                     final list = [...doc.education];
                     list[i] = list[i].copyWith(highlights: h);
@@ -428,18 +516,30 @@ class SkillsForm extends StatelessWidget {
                   id: '${doc.skills[i].id}_cat',
                   label: 'Category (e.g. Languages, Tools)',
                   value: doc.skills[i].category,
+                  isVisible: doc.skills[i].isVisible('category'),
+                  onToggleVisible: () {
+                    final list = [...doc.skills];
+                    list[i] = list[i].toggleField('category');
+                    save(list);
+                  },
                   onChanged: (v) {
                     final list = [...doc.skills];
                     list[i] = list[i].copyWith(category: v);
                     save(list);
                   },
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 _Field(
                   id: '${doc.skills[i].id}_items',
                   label: 'Skills (comma-separated)',
                   value: doc.skills[i].items.join(', '),
                   maxLines: 3,
+                  isVisible: doc.skills[i].isVisible('items'),
+                  onToggleVisible: () {
+                    final list = [...doc.skills];
+                    list[i] = list[i].toggleField('items');
+                    save(list);
+                  },
                   onChanged: (v) {
                     final list = [...doc.skills];
                     list[i] = list[i].copyWith(
@@ -487,6 +587,12 @@ class ProjectsForm extends StatelessWidget {
                       id: '${doc.projects[i].id}_name',
                       label: 'Project Name',
                       value: doc.projects[i].name,
+                      isVisible: doc.projects[i].isVisible('name'),
+                      onToggleVisible: () {
+                        final list = [...doc.projects];
+                        list[i] = list[i].toggleField('name');
+                        save(list);
+                      },
                       onChanged: (v) {
                         final list = [...doc.projects];
                         list[i] = list[i].copyWith(name: v);
@@ -497,6 +603,12 @@ class ProjectsForm extends StatelessWidget {
                       id: '${doc.projects[i].id}_role',
                       label: 'Role',
                       value: doc.projects[i].role,
+                      isVisible: doc.projects[i].isVisible('role'),
+                      onToggleVisible: () {
+                        final list = [...doc.projects];
+                        list[i] = list[i].toggleField('role');
+                        save(list);
+                      },
                       onChanged: (v) {
                         final list = [...doc.projects];
                         list[i] = list[i].copyWith(role: v);
@@ -507,6 +619,12 @@ class ProjectsForm extends StatelessWidget {
                       id: '${doc.projects[i].id}_tech',
                       label: 'Technologies',
                       value: doc.projects[i].technologies,
+                      isVisible: doc.projects[i].isVisible('technologies'),
+                      onToggleVisible: () {
+                        final list = [...doc.projects];
+                        list[i] = list[i].toggleField('technologies');
+                        save(list);
+                      },
                       onChanged: (v) {
                         final list = [...doc.projects];
                         list[i] = list[i].copyWith(technologies: v);
@@ -517,6 +635,12 @@ class ProjectsForm extends StatelessWidget {
                       id: '${doc.projects[i].id}_link',
                       label: 'Link / Repo',
                       value: doc.projects[i].link,
+                      isVisible: doc.projects[i].isVisible('link'),
+                      onToggleVisible: () {
+                        final list = [...doc.projects];
+                        list[i] = list[i].toggleField('link');
+                        save(list);
+                      },
                       onChanged: (v) {
                         final list = [...doc.projects];
                         list[i] = list[i].copyWith(link: v);
@@ -525,8 +649,14 @@ class ProjectsForm extends StatelessWidget {
                     ),
                     _Field(
                       id: '${doc.projects[i].id}_start',
-                      label: 'Start (YYYY-MM)',
+                      label: 'Start Date (YYYY-MM)',
                       value: doc.projects[i].startDate,
+                      isVisible: doc.projects[i].isVisible('date'),
+                      onToggleVisible: () {
+                        final list = [...doc.projects];
+                        list[i] = list[i].toggleField('date');
+                        save(list);
+                      },
                       onChanged: (v) {
                         final list = [...doc.projects];
                         list[i] = list[i].copyWith(startDate: v);
@@ -535,8 +665,9 @@ class ProjectsForm extends StatelessWidget {
                     ),
                     _Field(
                       id: '${doc.projects[i].id}_end',
-                      label: 'End (YYYY-MM)',
+                      label: 'End Date (YYYY-MM)',
                       value: doc.projects[i].endDate,
+                      isVisible: doc.projects[i].isVisible('date'),
                       onChanged: (v) {
                         final list = [...doc.projects];
                         list[i] = list[i].copyWith(endDate: v);
@@ -545,11 +676,17 @@ class ProjectsForm extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 BulletListEditor(
                   bullets: doc.projects[i].bullets,
                   viewModel: viewModel,
                   roleContext: doc.projects[i].name,
+                  isVisible: doc.projects[i].isVisible('bullets'),
+                  onToggleVisible: () {
+                    final list = [...doc.projects];
+                    list[i] = list[i].toggleField('bullets');
+                    save(list);
+                  },
                   onChanged: (b) {
                     final list = [...doc.projects];
                     list[i] = list[i].copyWith(bullets: b);
@@ -596,6 +733,12 @@ class CertificationsForm extends StatelessWidget {
                   id: '${doc.certifications[i].id}_name',
                   label: 'Certification Name',
                   value: doc.certifications[i].name,
+                  isVisible: doc.certifications[i].isVisible('name'),
+                  onToggleVisible: () {
+                    final list = [...doc.certifications];
+                    list[i] = list[i].toggleField('name');
+                    save(list);
+                  },
                   onChanged: (v) {
                     final list = [...doc.certifications];
                     list[i] = list[i].copyWith(name: v);
@@ -606,6 +749,12 @@ class CertificationsForm extends StatelessWidget {
                   id: '${doc.certifications[i].id}_issuer',
                   label: 'Issuer',
                   value: doc.certifications[i].issuer,
+                  isVisible: doc.certifications[i].isVisible('issuer'),
+                  onToggleVisible: () {
+                    final list = [...doc.certifications];
+                    list[i] = list[i].toggleField('issuer');
+                    save(list);
+                  },
                   onChanged: (v) {
                     final list = [...doc.certifications];
                     list[i] = list[i].copyWith(issuer: v);
@@ -616,6 +765,12 @@ class CertificationsForm extends StatelessWidget {
                   id: '${doc.certifications[i].id}_date',
                   label: 'Date (YYYY-MM)',
                   value: doc.certifications[i].date,
+                  isVisible: doc.certifications[i].isVisible('date'),
+                  onToggleVisible: () {
+                    final list = [...doc.certifications];
+                    list[i] = list[i].toggleField('date');
+                    save(list);
+                  },
                   onChanged: (v) {
                     final list = [...doc.certifications];
                     list[i] = list[i].copyWith(date: v);
@@ -626,6 +781,12 @@ class CertificationsForm extends StatelessWidget {
                   id: '${doc.certifications[i].id}_cid',
                   label: 'Credential ID',
                   value: doc.certifications[i].credentialId,
+                  isVisible: doc.certifications[i].isVisible('credentialId'),
+                  onToggleVisible: () {
+                    final list = [...doc.certifications];
+                    list[i] = list[i].toggleField('credentialId');
+                    save(list);
+                  },
                   onChanged: (v) {
                     final list = [...doc.certifications];
                     list[i] = list[i].copyWith(credentialId: v);
@@ -671,6 +832,12 @@ class AwardsForm extends StatelessWidget {
                       id: '${doc.awards[i].id}_title',
                       label: 'Award Title',
                       value: doc.awards[i].title,
+                      isVisible: doc.awards[i].isVisible('title'),
+                      onToggleVisible: () {
+                        final list = [...doc.awards];
+                        list[i] = list[i].toggleField('title');
+                        save(list);
+                      },
                       onChanged: (v) {
                         final list = [...doc.awards];
                         list[i] = list[i].copyWith(title: v);
@@ -681,6 +848,12 @@ class AwardsForm extends StatelessWidget {
                       id: '${doc.awards[i].id}_issuer',
                       label: 'Issuer',
                       value: doc.awards[i].issuer,
+                      isVisible: doc.awards[i].isVisible('issuer'),
+                      onToggleVisible: () {
+                        final list = [...doc.awards];
+                        list[i] = list[i].toggleField('issuer');
+                        save(list);
+                      },
                       onChanged: (v) {
                         final list = [...doc.awards];
                         list[i] = list[i].copyWith(issuer: v);
@@ -691,6 +864,12 @@ class AwardsForm extends StatelessWidget {
                       id: '${doc.awards[i].id}_date',
                       label: 'Date (YYYY-MM)',
                       value: doc.awards[i].date,
+                      isVisible: doc.awards[i].isVisible('date'),
+                      onToggleVisible: () {
+                        final list = [...doc.awards];
+                        list[i] = list[i].toggleField('date');
+                        save(list);
+                      },
                       onChanged: (v) {
                         final list = [...doc.awards];
                         list[i] = list[i].copyWith(date: v);
@@ -699,12 +878,18 @@ class AwardsForm extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 _Field(
                   id: '${doc.awards[i].id}_desc',
                   label: 'Description',
                   value: doc.awards[i].description,
                   maxLines: 2,
+                  isVisible: doc.awards[i].isVisible('description'),
+                  onToggleVisible: () {
+                    final list = [...doc.awards];
+                    list[i] = list[i].toggleField('description');
+                    save(list);
+                  },
                   onChanged: (v) {
                     final list = [...doc.awards];
                     list[i] = list[i].copyWith(description: v);
@@ -739,38 +924,36 @@ class LanguagesForm extends StatelessWidget {
     return Column(
       children: [
         for (int i = 0; i < doc.languages.length; i++)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
+          _EntryBox(
+            title: doc.languages[i].name.isEmpty ? 'Language ${i + 1}' : doc.languages[i].name,
+            onDelete: () => save([...doc.languages]..removeAt(i)),
+            child: _TwoColWrap(
               children: [
-                Expanded(
-                  child: _Field(
-                    id: '${doc.languages[i].id}_name',
-                    label: 'Language',
-                    value: doc.languages[i].name,
-                    onChanged: (v) {
-                      final list = [...doc.languages];
-                      list[i] = list[i].copyWith(name: v);
-                      save(list);
-                    },
-                  ),
+                _Field(
+                  id: '${doc.languages[i].id}_name',
+                  label: 'Language',
+                  value: doc.languages[i].name,
+                  onChanged: (v) {
+                    final list = [...doc.languages];
+                    list[i] = list[i].copyWith(name: v);
+                    save(list);
+                  },
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _Field(
-                    id: '${doc.languages[i].id}_prof',
-                    label: 'Proficiency',
-                    value: doc.languages[i].proficiency,
-                    onChanged: (v) {
-                      final list = [...doc.languages];
-                      list[i] = list[i].copyWith(proficiency: v);
-                      save(list);
-                    },
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close, size: 18),
-                  onPressed: () => save([...doc.languages]..removeAt(i)),
+                _Field(
+                  id: '${doc.languages[i].id}_prof',
+                  label: 'Proficiency',
+                  value: doc.languages[i].proficiency,
+                  isVisible: doc.languages[i].isVisible('proficiency'),
+                  onToggleVisible: () {
+                    final list = [...doc.languages];
+                    list[i] = list[i].toggleField('proficiency');
+                    save(list);
+                  },
+                  onChanged: (v) {
+                    final list = [...doc.languages];
+                    list[i] = list[i].copyWith(proficiency: v);
+                    save(list);
+                  },
                 ),
               ],
             ),
@@ -811,6 +994,12 @@ class PublicationsForm extends StatelessWidget {
                       id: '${doc.publications[i].id}_t',
                       label: 'Title',
                       value: doc.publications[i].title,
+                      isVisible: doc.publications[i].isVisible('title'),
+                      onToggleVisible: () {
+                        final list = [...doc.publications];
+                        list[i] = list[i].toggleField('title');
+                        save(list);
+                      },
                       onChanged: (v) {
                         final list = [...doc.publications];
                         list[i] = list[i].copyWith(title: v);
@@ -821,6 +1010,12 @@ class PublicationsForm extends StatelessWidget {
                       id: '${doc.publications[i].id}_pub',
                       label: 'Journal / Publisher',
                       value: doc.publications[i].publisher,
+                      isVisible: doc.publications[i].isVisible('publisher'),
+                      onToggleVisible: () {
+                        final list = [...doc.publications];
+                        list[i] = list[i].toggleField('publisher');
+                        save(list);
+                      },
                       onChanged: (v) {
                         final list = [...doc.publications];
                         list[i] = list[i].copyWith(publisher: v);
@@ -831,6 +1026,12 @@ class PublicationsForm extends StatelessWidget {
                       id: '${doc.publications[i].id}_d',
                       label: 'Date (YYYY-MM)',
                       value: doc.publications[i].date,
+                      isVisible: doc.publications[i].isVisible('date'),
+                      onToggleVisible: () {
+                        final list = [...doc.publications];
+                        list[i] = list[i].toggleField('date');
+                        save(list);
+                      },
                       onChanged: (v) {
                         final list = [...doc.publications];
                         list[i] = list[i].copyWith(date: v);
@@ -841,6 +1042,12 @@ class PublicationsForm extends StatelessWidget {
                       id: '${doc.publications[i].id}_l',
                       label: 'DOI / Link',
                       value: doc.publications[i].link,
+                      isVisible: doc.publications[i].isVisible('link'),
+                      onToggleVisible: () {
+                        final list = [...doc.publications];
+                        list[i] = list[i].toggleField('link');
+                        save(list);
+                      },
                       onChanged: (v) {
                         final list = [...doc.publications];
                         list[i] = list[i].copyWith(link: v);
@@ -849,12 +1056,18 @@ class PublicationsForm extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 _Field(
                   id: '${doc.publications[i].id}_s',
                   label: 'Summary',
                   value: doc.publications[i].summary,
                   maxLines: 2,
+                  isVisible: doc.publications[i].isVisible('summary'),
+                  onToggleVisible: () {
+                    final list = [...doc.publications];
+                    list[i] = list[i].toggleField('summary');
+                    save(list);
+                  },
                   onChanged: (v) {
                     final list = [...doc.publications];
                     list[i] = list[i].copyWith(summary: v);
@@ -900,6 +1113,12 @@ class VolunteerForm extends StatelessWidget {
                       id: '${doc.volunteer[i].id}_org',
                       label: 'Organization',
                       value: doc.volunteer[i].organization,
+                      isVisible: doc.volunteer[i].isVisible('organization'),
+                      onToggleVisible: () {
+                        final list = [...doc.volunteer];
+                        list[i] = list[i].toggleField('organization');
+                        save(list);
+                      },
                       onChanged: (v) {
                         final list = [...doc.volunteer];
                         list[i] = list[i].copyWith(organization: v);
@@ -910,6 +1129,12 @@ class VolunteerForm extends StatelessWidget {
                       id: '${doc.volunteer[i].id}_role',
                       label: 'Role',
                       value: doc.volunteer[i].role,
+                      isVisible: doc.volunteer[i].isVisible('role'),
+                      onToggleVisible: () {
+                        final list = [...doc.volunteer];
+                        list[i] = list[i].toggleField('role');
+                        save(list);
+                      },
                       onChanged: (v) {
                         final list = [...doc.volunteer];
                         list[i] = list[i].copyWith(role: v);
@@ -917,9 +1142,31 @@ class VolunteerForm extends StatelessWidget {
                       },
                     ),
                     _Field(
+                      id: '${doc.volunteer[i].id}_loc',
+                      label: 'Location',
+                      value: doc.volunteer[i].location,
+                      isVisible: doc.volunteer[i].isVisible('location'),
+                      onToggleVisible: () {
+                        final list = [...doc.volunteer];
+                        list[i] = list[i].toggleField('location');
+                        save(list);
+                      },
+                      onChanged: (v) {
+                        final list = [...doc.volunteer];
+                        list[i] = list[i].copyWith(location: v);
+                        save(list);
+                      },
+                    ),
+                    _Field(
                       id: '${doc.volunteer[i].id}_s',
-                      label: 'Start (YYYY-MM)',
+                      label: 'Start Date (YYYY-MM)',
                       value: doc.volunteer[i].startDate,
+                      isVisible: doc.volunteer[i].isVisible('date'),
+                      onToggleVisible: () {
+                        final list = [...doc.volunteer];
+                        list[i] = list[i].toggleField('date');
+                        save(list);
+                      },
                       onChanged: (v) {
                         final list = [...doc.volunteer];
                         list[i] = list[i].copyWith(startDate: v);
@@ -928,8 +1175,9 @@ class VolunteerForm extends StatelessWidget {
                     ),
                     _Field(
                       id: '${doc.volunteer[i].id}_e',
-                      label: 'End (YYYY-MM)',
+                      label: 'End Date (YYYY-MM)',
                       value: doc.volunteer[i].endDate,
+                      isVisible: doc.volunteer[i].isVisible('date'),
                       onChanged: (v) {
                         final list = [...doc.volunteer];
                         list[i] = list[i].copyWith(endDate: v);
@@ -938,11 +1186,17 @@ class VolunteerForm extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 BulletListEditor(
                   bullets: doc.volunteer[i].bullets,
                   viewModel: viewModel,
                   roleContext: doc.volunteer[i].role,
+                  isVisible: doc.volunteer[i].isVisible('bullets'),
+                  onToggleVisible: () {
+                    final list = [...doc.volunteer];
+                    list[i] = list[i].toggleField('bullets');
+                    save(list);
+                  },
                   onChanged: (b) {
                     final list = [...doc.volunteer];
                     list[i] = list[i].copyWith(bullets: b);
@@ -994,45 +1248,97 @@ class CustomSectionForm extends StatelessWidget {
             onDelete: () => saveItems([...cs.items]..removeAt(i)),
             child: Column(
               children: [
-                _TwoColWrap(
-                  children: [
-                    _Field(
-                      id: '${cs.items[i].id}_h',
-                      label: 'Heading',
-                      value: cs.items[i].heading,
-                      onChanged: (v) {
-                        final list = [...cs.items];
-                        list[i] = list[i].copyWith(heading: v);
-                        saveItems(list);
-                      },
-                    ),
-                    _Field(
-                      id: '${cs.items[i].id}_sh',
-                      label: 'Subheading',
-                      value: cs.items[i].subheading,
-                      onChanged: (v) {
-                        final list = [...cs.items];
-                        list[i] = list[i].copyWith(subheading: v);
-                        saveItems(list);
-                      },
-                    ),
-                    _Field(
-                      id: '${cs.items[i].id}_d',
-                      label: 'Date',
-                      value: cs.items[i].date,
-                      onChanged: (v) {
-                        final list = [...cs.items];
-                        list[i] = list[i].copyWith(date: v);
-                        saveItems(list);
-                      },
-                    ),
+                _FieldVisibilityBar(
+                  toggles: [
+                    ('Heading', cs.items[i].isVisible('heading'), () {
+                      final list = [...cs.items];
+                      list[i] = list[i].toggleField('heading');
+                      saveItems(list);
+                    }),
+                    ('Subheading', cs.items[i].isVisible('subheading'), () {
+                      final list = [...cs.items];
+                      list[i] = list[i].toggleField('subheading');
+                      saveItems(list);
+                    }),
+                    ('Date', cs.items[i].isVisible('date'), () {
+                      final list = [...cs.items];
+                      list[i] = list[i].toggleField('date');
+                      saveItems(list);
+                    }),
+                    ('Bullets', cs.items[i].isVisible('bullets'), () {
+                      final list = [...cs.items];
+                      list[i] = list[i].toggleField('bullets');
+                      saveItems(list);
+                    }),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
+                _TwoColWrap(
+                  children: [
+                    if (cs.items[i].isVisible('heading'))
+                      _Field(
+                        id: '${cs.items[i].id}_h',
+                        label: 'Heading',
+                        value: cs.items[i].heading,
+                        isVisible: true,
+                        onToggleVisible: () {
+                          final list = [...cs.items];
+                          list[i] = list[i].toggleField('heading');
+                          saveItems(list);
+                        },
+                        onChanged: (v) {
+                          final list = [...cs.items];
+                          list[i] = list[i].copyWith(heading: v);
+                          saveItems(list);
+                        },
+                      ),
+                    if (cs.items[i].isVisible('subheading'))
+                      _Field(
+                        id: '${cs.items[i].id}_sh',
+                        label: 'Subheading',
+                        value: cs.items[i].subheading,
+                        isVisible: true,
+                        onToggleVisible: () {
+                          final list = [...cs.items];
+                          list[i] = list[i].toggleField('subheading');
+                          saveItems(list);
+                        },
+                        onChanged: (v) {
+                          final list = [...cs.items];
+                          list[i] = list[i].copyWith(subheading: v);
+                          saveItems(list);
+                        },
+                      ),
+                    if (cs.items[i].isVisible('date'))
+                      _Field(
+                        id: '${cs.items[i].id}_d',
+                        label: 'Date',
+                        value: cs.items[i].date,
+                        isVisible: true,
+                        onToggleVisible: () {
+                          final list = [...cs.items];
+                          list[i] = list[i].toggleField('date');
+                          saveItems(list);
+                        },
+                        onChanged: (v) {
+                          final list = [...cs.items];
+                          list[i] = list[i].copyWith(date: v);
+                          saveItems(list);
+                        },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
                 BulletListEditor(
                   bullets: cs.items[i].bullets,
                   viewModel: viewModel,
                   roleContext: cs.items[i].heading,
+                  isVisible: cs.items[i].isVisible('bullets'),
+                  onToggleVisible: () {
+                    final list = [...cs.items];
+                    list[i] = list[i].toggleField('bullets');
+                    saveItems(list);
+                  },
                   onChanged: (b) {
                     final list = [...cs.items];
                     list[i] = list[i].copyWith(bullets: b);
@@ -1045,11 +1351,41 @@ class CustomSectionForm extends StatelessWidget {
         Align(
           alignment: Alignment.centerLeft,
           child: OutlinedButton.icon(
-            onPressed: () => saveItems([...cs.items, CustomSectionItem(id: SampleDataFactory.newId(), bullets: [''])]),
+            onPressed: () =>
+                saveItems([...cs.items, CustomSectionItem(id: SampleDataFactory.newId(), bullets: [''])]),
             icon: const Icon(Icons.add, size: 18),
             label: const Text('Add Entry'),
           ),
         ),
+      ],
+    );
+  }
+}
+
+class _FieldVisibilityBar extends StatelessWidget {
+  const _FieldVisibilityBar({required this.toggles});
+  final List<(String, bool, VoidCallback)> toggles;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final t in toggles)
+          FilterChip(
+            visualDensity: VisualDensity.compact,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            label: Text(t.$1, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+            avatar: Icon(
+              t.$2 ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+              size: 14,
+              color: t.$2 ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant,
+            ),
+            selected: t.$2,
+            onSelected: (_) => t.$3(),
+          ),
       ],
     );
   }
@@ -1073,9 +1409,9 @@ class _EntryBox extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        color: isDark ? const Color(0xFF0C1220) : const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: isDark ? const Color(0xFF233047) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1091,13 +1427,18 @@ class _EntryBox extends StatelessWidget {
                 ),
               ),
               IconButton(
+                style: IconButton.styleFrom(
+                  padding: const EdgeInsets.all(4),
+                  minimumSize: const Size(30, 30),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
                 tooltip: 'Delete entry',
                 icon: Icon(Icons.delete_outline, size: 18, color: Theme.of(context).colorScheme.error),
                 onPressed: onDelete,
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           child,
         ],
       ),
@@ -1114,6 +1455,8 @@ class _Field extends StatelessWidget {
     this.keyboardType,
     this.maxLines = 1,
     this.enabled = true,
+    this.isVisible = true,
+    this.onToggleVisible,
   });
 
   final String id;
@@ -1123,17 +1466,39 @@ class _Field extends StatelessWidget {
   final TextInputType? keyboardType;
   final int maxLines;
   final bool enabled;
+  final bool isVisible;
+  final VoidCallback? onToggleVisible;
 
   @override
   Widget build(BuildContext context) {
-    return TextFormField(
-      key: ValueKey(id),
-      initialValue: value,
-      enabled: enabled,
-      keyboardType: keyboardType,
-      maxLines: maxLines,
-      decoration: InputDecoration(labelText: label),
-      onChanged: onChanged,
+    final theme = Theme.of(context);
+    return Opacity(
+      opacity: isVisible ? 1.0 : 0.52,
+      child: TextFormField(
+        key: ValueKey(id),
+        initialValue: value,
+        enabled: enabled,
+        keyboardType: keyboardType,
+        maxLines: maxLines,
+        style: TextStyle(
+          decoration: isVisible ? null : TextDecoration.lineThrough,
+        ),
+        decoration: InputDecoration(
+          labelText: isVisible ? label : '$label (Hidden)',
+          suffixIcon: onToggleVisible == null
+              ? null
+              : IconButton(
+                  tooltip: isVisible ? 'Hide $label in PDF/DOCX' : 'Show $label in PDF/DOCX',
+                  icon: Icon(
+                    isVisible ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                    size: 18,
+                    color: isVisible ? theme.colorScheme.onSurfaceVariant : theme.colorScheme.primary,
+                  ),
+                  onPressed: onToggleVisible,
+                ),
+        ),
+        onChanged: onChanged,
+      ),
     );
   }
 }

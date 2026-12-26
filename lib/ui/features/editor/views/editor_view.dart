@@ -75,6 +75,11 @@ class _EditorViewState extends State<EditorView> {
   Widget build(BuildContext context) {
     final doc = widget.viewModel.activeResume;
     final theme = Theme.of(context);
+    final compactIcon = IconButton.styleFrom(
+      padding: const EdgeInsets.all(5),
+      minimumSize: const Size(32, 32),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
 
     return ListView(
       padding: const EdgeInsets.all(14),
@@ -89,46 +94,76 @@ class _EditorViewState extends State<EditorView> {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        doc.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () async {
+                          final next = await showTextPromptDialog(
+                            context,
+                            title: 'Rename Resume',
+                            label: 'Title',
+                            initialValue: doc.title,
+                          );
+                          if (next != null) await widget.viewModel.renameResume(doc.id, next);
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  doc.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Icon(Icons.edit_outlined, size: 15, color: theme.colorScheme.onSurfaceVariant),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
-                    IconButton(
-                      tooltip: 'Rename resume',
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      onPressed: () async {
-                        final next = await showTextPromptDialog(
-                          context,
-                          title: 'Rename Resume',
-                          label: 'Title',
-                          initialValue: doc.title,
-                        );
-                        if (next != null) await widget.viewModel.renameResume(doc.id, next);
-                      },
-                    ),
-                    TextButton.icon(
+                    const SizedBox(width: 6),
+                    FilledButton.tonalIcon(
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        minimumSize: const Size(0, 34),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
                       onPressed: () => setState(() => _reorderMode = !_reorderMode),
-                      icon: Icon(_reorderMode ? Icons.check : Icons.swap_vert, size: 18),
-                      label: Text(_reorderMode ? 'Done' : 'Reorder'),
+                      icon: Icon(_reorderMode ? Icons.check : Icons.swap_vert, size: 16),
+                      label: Text(_reorderMode ? 'Done' : 'Reorder', style: const TextStyle(fontSize: 12.5)),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10, left: 2),
+                  child: Row(
+                    children: [
+                      Icon(Icons.visibility_outlined, size: 13, color: theme.colorScheme.onSurfaceVariant),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text(
+                          'Tap any eye icon to hide or show a section or individual field (heading, subheading, date, bullets) in exports.',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
                 // Personal Details (always first)
                 AppCard(
                   margin: const EdgeInsets.only(bottom: 10),
                   padding: EdgeInsets.zero,
                   child: Column(
                     children: [
-                      ListTile(
-                        leading: Icon(Icons.person_outline, color: theme.colorScheme.primary),
-                        title: const Text('Personal Info & Links', style: TextStyle(fontWeight: FontWeight.w700)),
-                        trailing: Icon(
-                          _expanded.contains('contact') ? Icons.expand_less : Icons.expand_more,
-                        ),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(16),
                         onTap: () => setState(() {
                           if (_expanded.contains('contact')) {
                             _expanded.remove('contact');
@@ -136,10 +171,39 @@ class _EditorViewState extends State<EditorView> {
                             _expanded.add('contact');
                           }
                         }),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 32,
+                                height: 32,
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.primary.withAlpha(24),
+                                  borderRadius: BorderRadius.circular(9),
+                                ),
+                                child: Icon(Icons.person_outline, size: 18, color: theme.colorScheme.primary),
+                              ),
+                              const SizedBox(width: 11),
+                              const Expanded(
+                                child: Text(
+                                  'Personal Info & Links',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+                                ),
+                              ),
+                              Icon(
+                                _expanded.contains('contact') ? Icons.expand_less : Icons.expand_more,
+                                size: 22,
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                       if (_expanded.contains('contact'))
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                          padding: const EdgeInsets.fromLTRB(14, 2, 14, 14),
                           child: ContactForm(viewModel: widget.viewModel),
                         ),
                     ],
@@ -153,7 +217,7 @@ class _EditorViewState extends State<EditorView> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Drag to reorder resume sections or toggle visibility.',
+                          'Drag handles to reorder sections or flip switches to hide/show.',
                           style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                         ),
                         const SizedBox(height: 8),
@@ -166,8 +230,14 @@ class _EditorViewState extends State<EditorView> {
                             final meta = doc.sectionOrder[idx];
                             return ListTile(
                               key: ValueKey('reorder_${meta.id}'),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                               leading: Icon(_sectionIcon(meta.type), size: 20),
-                              title: Text(meta.title),
+                              title: Text(
+                                meta.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontWeight: FontWeight.w600),
+                              ),
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
@@ -191,56 +261,8 @@ class _EditorViewState extends State<EditorView> {
                       padding: EdgeInsets.zero,
                       child: Column(
                         children: [
-                          ListTile(
-                            leading: Icon(
-                              _sectionIcon(meta.type),
-                              color: meta.visible
-                                  ? theme.colorScheme.primary
-                                  : theme.colorScheme.onSurfaceVariant,
-                            ),
-                            title: Text(
-                              meta.title,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                color: meta.visible ? null : theme.colorScheme.onSurfaceVariant,
-                                decoration: meta.visible ? null : TextDecoration.lineThrough,
-                              ),
-                            ),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  tooltip: 'Rename heading',
-                                  icon: const Icon(Icons.drive_file_rename_outline, size: 18),
-                                  onPressed: () async {
-                                    final next = await showTextPromptDialog(
-                                      context,
-                                      title: 'Rename Section Heading',
-                                      label: 'Heading',
-                                      initialValue: meta.title,
-                                    );
-                                    if (next != null) widget.viewModel.renameSection(meta.id, next);
-                                  },
-                                ),
-                                IconButton(
-                                  tooltip: meta.visible ? 'Hide section' : 'Show section',
-                                  icon: Icon(
-                                    meta.visible ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                                    size: 18,
-                                  ),
-                                  onPressed: () => widget.viewModel.toggleSectionVisibility(meta.id),
-                                ),
-                                if (meta.type == SectionType.custom)
-                                  IconButton(
-                                    tooltip: 'Delete custom section',
-                                    icon: Icon(Icons.delete_outline, size: 18, color: theme.colorScheme.error),
-                                    onPressed: () => widget.viewModel.removeCustomSection(meta.id),
-                                  ),
-                                Icon(
-                                  _expanded.contains(meta.id) ? Icons.expand_less : Icons.expand_more,
-                                ),
-                              ],
-                            ),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(16),
                             onTap: () => setState(() {
                               if (_expanded.contains(meta.id)) {
                                 _expanded.remove(meta.id);
@@ -248,17 +270,94 @@ class _EditorViewState extends State<EditorView> {
                                 _expanded.add(meta.id);
                               }
                             }),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(14, 11, 8, 11),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 32,
+                                    height: 32,
+                                    decoration: BoxDecoration(
+                                      color: (meta.visible
+                                              ? theme.colorScheme.primary
+                                              : theme.colorScheme.onSurfaceVariant)
+                                          .withAlpha(22),
+                                      borderRadius: BorderRadius.circular(9),
+                                    ),
+                                    child: Icon(
+                                      _sectionIcon(meta.type),
+                                      size: 18,
+                                      color: meta.visible
+                                          ? theme.colorScheme.primary
+                                          : theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 11),
+                                  Expanded(
+                                    child: Text(
+                                      meta.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 14.5,
+                                        color: meta.visible ? null : theme.colorScheme.onSurfaceVariant,
+                                        decoration: meta.visible ? null : TextDecoration.lineThrough,
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    style: compactIcon,
+                                    tooltip: meta.visible ? 'Hide section' : 'Show section',
+                                    icon: Icon(
+                                      meta.visible ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                                      size: 18,
+                                      color: meta.visible ? theme.colorScheme.onSurfaceVariant : theme.colorScheme.primary,
+                                    ),
+                                    onPressed: () => widget.viewModel.toggleSectionVisibility(meta.id),
+                                  ),
+                                  PopupMenuButton<String>(
+                                    padding: EdgeInsets.zero,
+                                    iconSize: 19,
+                                    tooltip: 'Section options',
+                                    onSelected: (action) async {
+                                      if (action == 'rename') {
+                                        final next = await showTextPromptDialog(
+                                          context,
+                                          title: 'Rename Section Heading',
+                                          label: 'Heading',
+                                          initialValue: meta.title,
+                                        );
+                                        if (next != null) widget.viewModel.renameSection(meta.id, next);
+                                      } else if (action == 'delete') {
+                                        widget.viewModel.removeCustomSection(meta.id);
+                                      }
+                                    },
+                                    itemBuilder: (_) => [
+                                      const PopupMenuItem(value: 'rename', child: Text('Rename heading')),
+                                      if (meta.type == SectionType.custom)
+                                        const PopupMenuItem(value: 'delete', child: Text('Delete section')),
+                                    ],
+                                  ),
+                                  Icon(
+                                    _expanded.contains(meta.id) ? Icons.expand_less : Icons.expand_more,
+                                    size: 21,
+                                  ),
+                                  const SizedBox(width: 4),
+                                ],
+                              ),
+                            ),
                           ),
                           if (_expanded.contains(meta.id))
                             Padding(
-                              padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                              padding: const EdgeInsets.fromLTRB(14, 2, 14, 14),
                               child: _formFor(meta),
                             ),
                         ],
                       ),
                     ),
 
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 Center(
                   child: FilledButton.tonalIcon(
                     onPressed: () async {

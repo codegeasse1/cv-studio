@@ -47,7 +47,7 @@ class DocumentsView extends StatelessWidget {
                     children: [
                       OutlinedButton.icon(
                         onPressed: () => _importJson(context),
-                        icon: const Icon(Icons.file_upload_outlined, size: 18),
+                        icon: const Icon(Icons.file_upload_outlined, size: 17),
                         label: const Text('Import JSON'),
                       ),
                       FilledButton.icon(
@@ -63,7 +63,7 @@ class DocumentsView extends StatelessWidget {
                   builder: (context, constraints) {
                     final crossCount = constraints.maxWidth >= 780
                         ? 3
-                        : (constraints.maxWidth >= 500 ? 2 : 1);
+                        : (constraints.maxWidth >= 520 ? 2 : 1);
                     return GridView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
@@ -72,7 +72,7 @@ class DocumentsView extends StatelessWidget {
                         crossAxisCount: crossCount,
                         crossAxisSpacing: 12,
                         mainAxisSpacing: 12,
-                        mainAxisExtent: 168,
+                        mainAxisExtent: 158,
                       ),
                       itemBuilder: (context, idx) {
                         final doc = resumes[idx];
@@ -81,9 +81,7 @@ class DocumentsView extends StatelessWidget {
                         final ats = AtsAnalyzer.analyze(doc);
 
                         return AppCard(
-                          borderColor: isActive
-                              ? theme.colorScheme.primary
-                              : null,
+                          borderColor: isActive ? theme.colorScheme.primary : null,
                           onTap: () {
                             viewModel.selectResume(doc.id);
                             onOpenEditor();
@@ -94,27 +92,25 @@ class DocumentsView extends StatelessWidget {
                               Row(
                                 children: [
                                   Container(
-                                    width: 10,
-                                    height: 10,
+                                    width: 11,
+                                    height: 11,
                                     decoration: BoxDecoration(
                                       color: Color(doc.style.accentColorValue),
                                       shape: BoxShape.circle,
                                     ),
                                   ),
-                                  const SizedBox(width: 8),
+                                  const SizedBox(width: 9),
                                   Expanded(
                                     child: Text(
                                       doc.title,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.titleSmall?.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                      ),
+                                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                                     ),
                                   ),
                                   PopupMenuButton<String>(
                                     padding: EdgeInsets.zero,
-                                    iconSize: 18,
+                                    iconSize: 19,
                                     onSelected: (action) async {
                                       if (action == 'rename') {
                                         final next = await showTextPromptDialog(
@@ -157,10 +153,11 @@ class DocumentsView extends StatelessWidget {
                                 doc.contact.fullName.isEmpty ? 'No name yet' : doc.contact.fullName,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodyMedium,
+                                style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
                               ),
+                              const SizedBox(height: 2),
                               Text(
-                                tpl.name,
+                                '${tpl.name} · ${doc.style.paperSize.shortLabel}',
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
@@ -171,9 +168,9 @@ class DocumentsView extends StatelessWidget {
                                   _Pill(
                                     label: 'ATS ${ats.overallScore}',
                                     color: ats.overallScore >= 80
-                                        ? const Color(0xFF047857)
+                                        ? const Color(0xFF10B981)
                                         : (ats.overallScore >= 60
-                                            ? const Color(0xFFB45309)
+                                            ? const Color(0xFFF59E0B)
                                             : theme.colorScheme.error),
                                   ),
                                   if (isActive) ...[
@@ -196,31 +193,43 @@ class DocumentsView extends StatelessWidget {
                     );
                   },
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 18),
                 AppCard(
-                  child: Row(
-                    children: [
-                      Icon(Icons.backup_outlined, color: theme.colorScheme.primary),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Full Workspace Backup',
-                              style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final info = Row(
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.primary.withAlpha(28),
+                              borderRadius: BorderRadius.circular(11),
                             ),
-                            Text(
-                              'Export all resumes and cover letters into one JSON file you can restore anytime.',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
+                            child: Icon(Icons.backup_outlined, color: theme.colorScheme.primary, size: 21),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Full Workspace Backup',
+                                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Export all resumes and cover letters into one JSON file you can restore anytime.',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      OutlinedButton(
+                          ),
+                        ],
+                      );
+                      final btn = OutlinedButton.icon(
                         onPressed: () async {
                           try {
                             await viewModel.shareWorkspaceBackup();
@@ -232,11 +241,20 @@ class DocumentsView extends StatelessWidget {
                             }
                           }
                         },
-                        child: const Text('Backup'),
-                      ),
-                    ],
+                        icon: const Icon(Icons.file_download_outlined, size: 17),
+                        label: const Text('Backup'),
+                      );
+                      if (constraints.maxWidth < 460) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [info, const SizedBox(height: 12), btn],
+                        );
+                      }
+                      return Row(children: [Expanded(child: info), const SizedBox(width: 12), btn]);
+                    },
                   ),
                 ),
+                const SizedBox(height: 28),
               ],
             ),
           ),
@@ -248,18 +266,23 @@ class DocumentsView extends StatelessWidget {
   Future<void> _showCreateMenu(BuildContext context) async {
     await showModalBottomSheet<void>(
       context: context,
+      showDragHandle: true,
       builder: (ctx) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Create New Resume', style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 12),
+              Text(
+                'Create New Resume',
+                style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 10),
               ListTile(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 leading: const Icon(Icons.auto_awesome_outlined),
-                title: const Text('Start from Sample Resume'),
+                title: const Text('Start from Sample Resume', style: TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: const Text('Pre-filled with ATS-friendly wording you can edit quickly'),
                 onTap: () async {
                   Navigator.of(ctx).pop();
@@ -268,8 +291,9 @@ class DocumentsView extends StatelessWidget {
                 },
               ),
               ListTile(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 leading: const Icon(Icons.note_add_outlined),
-                title: const Text('Start from Blank'),
+                title: const Text('Start from Blank', style: TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: const Text('Empty sections ready for your own details'),
                 onTap: () async {
                   Navigator.of(ctx).pop();
