@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../domain/models/resume_models.dart';
 import '../../../../domain/models/template_definition.dart';
 import '../../../../domain/use_cases/ats_analyzer.dart';
 import '../../../core/widgets/app_card.dart';
