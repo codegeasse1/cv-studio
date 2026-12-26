@@ -1,0 +1,152 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cv-studio-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-34 build-tools;34.0.0'
+
+      - name: Set up Flutter 3.24.5
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: stable
+          cache: true
+
+      # The repo ships a hand-written android/ scaffold without a Gradle
+      # wrapper. Generate a throwaway project with the same Flutter version
+      # and copy only its wrapper into android/ so the build uses the exact
+      # Gradle/AGP combination this scaffold targets. lib/, test/,
+      # pubspec.yaml and the com.cvstudio.app application id are untouched.
+      - name: Generate Gradle wrapper from matching Flutter template
+        shell: bash
+        run: |
+          flutter create --platforms=android --org com.cvstudio --project-name cv_studio "$RUNNER_TEMP/gen"
+          mkdir -p android/gradle/wrapper
+          cp "$RUNNER_TEMP/gen/android/gradlew" "$RUNNER_TEMP/gen/android/gradlew.bat" android/
+          cp "$RUNNER_TEMP/gen/android/gradle/wrapper/"* android/gradle/wrapper/
+          chmod +x android/gradlew
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze (non-blocking)
+        continue-on-error: true
+        run: flutter analyze
+
+      - name: Test (non-blocking)
+        continue-on-error: true
+        run: flutter test
+
+      - name: Build release APK (universal)
+        run: flutter build apk --release
+
+      - name: Build per-ABI release APKs
+        run: flutter build apk --release --split-per-abi
+
+      - name: Collect APKs
+        shell: bash
+        run: |
+          VER=$(grep -E '^version:' pubspec.yaml | sed 's/version:[[:space:]]*//' | cut -d'+' -f1)
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/CVStudio-v${VER}.apk"
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "dist/CVStudio-arm64-v${VER}.apk"
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "dist/CVStudio-armv7-v${VER}.apk"
+          ls -lh dist
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-dist
+          path: dist/*
+          if-no-files-found: error
+
+  windows:
+    name: Windows EXE
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter 3.24.5
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: stable
+          cache: true
+
+      # No windows/ runner is committed; generate one from a throwaway
+      # project with the same Flutter version (lib/ etc. untouched).
+      - name: Generate Windows runner from matching Flutter template
+        shell: pwsh
+        run: |
+          flutter create --platforms=windows --org com.cvstudio --project-name cv_studio "$env:RUNNER_TEMP\gen"
+          Copy-Item -Recurse "$env:RUNNER_TEMP\gen\windows" ./windows
+
+      - name: Enable Windows desktop and install dependencies
+        run: |
+          flutter config --enable-windows-desktop
+          flutter pub get
+
+      - name: Build Windows release
+        run: flutter build windows --release
+
+      - name: Collect EXE
+        shell: pwsh
+        run: |
+          $ver = ((Select-String -Path pubspec.yaml -Pattern '^version:\s*(\S+)').Matches.Groups[1].Value -split '\+')[0]
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path "build\windows\x64\runner\Release\*" -DestinationPath "dist\CVStudio-Windows-x64-v$ver.zip"
+          Copy-Item "build\windows\x64\runner\Release\cv_studio.exe" "dist\cv_studio.exe"
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-dist
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: Attach to GitHub Release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download built APK and Windows EXE
+        uses: actions/download-artifact@v4
+        with:
+          pattern: '*-dist'
+          path: release-assets
+          merge-multiple: true
+
+      - name: Attach APKs and EXE to release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*

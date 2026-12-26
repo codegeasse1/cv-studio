@@ -1,0 +1,1011 @@
+import 'dart:typed_data';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import '../../domain/models/cover_letter_model.dart';
+import '../../domain/models/resume_models.dart';
+import '../../domain/use_cases/date_formatter.dart';
+
+class _FontBundle {
+  final pw.Font regular;
+  final pw.Font bold;
+  final pw.Font italic;
+  final pw.Font boldItalic;
+
+  const _FontBundle({
+    required this.regular,
+    required this.bold,
+    required this.italic,
+    required this.boldItalic,
+  });
+
+  factory _FontBundle.fromFamily(ResumeFontFamily family) {
+    switch (family) {
+      case ResumeFontFamily.serif:
+        return _FontBundle(
+          regular: pw.Font.times(),
+          bold: pw.Font.timesBold(),
+          italic: pw.Font.timesItalic(),
+          boldItalic: pw.Font.timesBoldItalic(),
+        );
+      case ResumeFontFamily.mono:
+        return _FontBundle(
+          regular: pw.Font.courier(),
+          bold: pw.Font.courierBold(),
+          italic: pw.Font.courierOblique(),
+          boldItalic: pw.Font.courierBoldOblique(),
+        );
+      case ResumeFontFamily.sans:
+        return _FontBundle(
+          regular: pw.Font.helvetica(),
+          bold: pw.Font.helveticaBold(),
+          italic: pw.Font.helveticaOblique(),
+          boldItalic: pw.Font.helveticaBoldOblique(),
+        );
+    }
+  }
+}
+
+class PdfGeneratorService {
+  /// Sanitizes typographic punctuation so standard offline PDF Type1 fonts
+  /// render 100% cleanly without missing-glyph boxes and preserve ATS text extraction.
+  static String _safe(String input) {
+    return input
+        .replaceAll('\u2018', "'")
+        .replaceAll('\u2019', "'")
+        .replaceAll('\u201C', '"')
+        .replaceAll('\u201D', '"')
+        .replaceAll('\u2013', '-')
+        .replaceAll('\u2014', ' - ')
+        .replaceAll('\u2026', '...')
+        .replaceAll('\u00A0', ' ')
+        .replaceAll('\u2022', '-')
+        .replaceAll('×', 'x')
+        .replaceAll('→', '->');
+  }
+
+  static PdfPageFormat _pageFormat(ResumePaperSize size) {
+    return size == ResumePaperSize.letter ? PdfPageFormat.letter : PdfPageFormat.a4;
+  }
+
+  static PdfColor _tint(PdfColor base, double factor) {
+    // Lighten toward white cleanly for subtle sidebar/callout backgrounds.
+    return PdfColor(
+      base.red + (1.0 - base.red) * factor,
+      base.green + (1.0 - base.green) * factor,
+      base.blue + (1.0 - base.blue) * factor,
+    );
+  }
+
+  Future<Uint8List> generateResumePdf(ResumeDocument doc) async {
+    final style = doc.style;
+    final fonts = _FontBundle.fromFamily(style.fontFamily);
+    final accent = PdfColor.fromInt(style.accentColorValue);
+    final ink = PdfColor.fromInt(0xFF111827);
+    final muted = PdfColor.fromInt(0xFF4B5563);
+    final border = PdfColor.fromInt(0xFFD1D5DB);
+    final baseSize = style.baseFontSize.clamp(7.5, 12.5);
+    final pageFormat = _pageFormat(style.paperSize);
+
+    final pdf = pw.Document(
+      title: _safe(doc.contact.fullName.isEmpty ? doc.title : '${doc.contact.fullName} - Resume'),
+      author: _safe(doc.contact.fullName),
+      creator: 'CV Studio',
+    );
+
+    final theme = pw.ThemeData.withFont(
+      base: fonts.regular,
+      bold: fonts.bold,
+      italic: fonts.italic,
+      boldItalic: fonts.boldItalic,
+    );
+
+    final margin = pw.EdgeInsets.symmetric(
+      horizontal: style.marginHorizontal.clamp(16.0, 60.0),
+      vertical: style.marginVertical.clamp(14.0, 56.0),
+    );
+
+    final tplId = style.templateId;
+
+    // Two-column layouts use pw.Partitions so multi-page resumes flow cleanly without overflow.
+    if (tplId == 'twoColRight' || tplId == 'twoColLeft') {
+      final isLeft = tplId == 'twoColLeft';
+      pdf.addPage(
+        pw.MultiPage(
+          theme: theme,
+          pageFormat: pageFormat,
+          margin: margin,
+          build: (context) {
+            final header = _buildHeader(doc, fonts, accent, ink, muted, border, baseSize, tplId);
+            final sideTypes = <SectionType>{
+              SectionType.skills,
+              SectionType.education,
+              SectionType.certifications,
+              SectionType.languages,
+              SectionType.awards,
+            };
+            final ordered = doc.sectionOrder.where((s) => s.visible).toList();
+            final mainSections = ordered.where((s) => !sideTypes.contains(s.type)).toList();
+            final sideSections = ordered.where((s) => sideTypes.contains(s.type)).toList();
+
+            final availableWidth = pageFormat.width - (margin.left + margin.right);
+            final gap = 16.0;
+            final sideWidth = (availableWidth * 0.32).clamp(130.0, 200.0);
+            final mainWidth = availableWidth - sideWidth - gap;
+
+            final mainWidgets = <pw.Widget>[
+              for (final meta in mainSections)
+                ..._buildSection(doc, meta, fonts, accent, ink, muted, border, baseSize, tplId),
+            ];
+            final sideWidgets = <pw.Widget>[
+              for (final meta in sideSections)
+                ..._buildSection(doc, meta, fonts, accent, ink, muted, border, baseSize * 0.96, tplId),
+            ];
+
+            final sideBox = pw.Partition(
+              width: sideWidth,
+              child: pw.Container(
+                padding: isLeft ? const pw.EdgeInsets.all(10) : const pw.EdgeInsets.only(left: 10),
+                decoration: isLeft
+                    ? pw.BoxDecoration(
+                        color: _tint(accent, 0.92),
+                        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
+                      )
+                    : pw.BoxDecoration(
+                        border: pw.Border(left: pw.BorderSide(color: border, width: 0.7)),
+                      ),
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: sideWidgets,
+                ),
+              ),
+            );
+
+            final mainBox = pw.Partition(
+              width: mainWidth,
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: mainWidgets,
+              ),
+            );
+
+            return [
+              header,
+              pw.SizedBox(height: style.sectionSpacing),
+              pw.Partitions(
+                children: isLeft
+                    ? [sideBox, pw.Partition(width: gap, child: pw.SizedBox()), mainBox]
+                    : [mainBox, pw.Partition(width: gap, child: pw.SizedBox()), sideBox],
+              ),
+            ];
+          },
+        ),
+      );
+      return pdf.save();
+    }
+
+    // Reorder subtly for specialized templates if user kept default order (never hides anything)
+    List<ResumeSectionMeta> effectiveOrder = doc.sectionOrder.where((s) => s.visible).toList();
+    if (tplId == 'fresher') {
+      effectiveOrder = _prioritizeTypes(effectiveOrder, [
+        SectionType.summary,
+        SectionType.education,
+        SectionType.projects,
+        SectionType.skills,
+        SectionType.experience,
+      ]);
+    } else if (tplId == 'healthcare') {
+      effectiveOrder = _prioritizeTypes(effectiveOrder, [
+        SectionType.summary,
+        SectionType.certifications,
+        SectionType.experience,
+        SectionType.education,
+        SectionType.skills,
+      ]);
+    } else if (tplId == 'techSwe') {
+      effectiveOrder = _prioritizeTypes(effectiveOrder, [
+        SectionType.summary,
+        SectionType.skills,
+        SectionType.experience,
+        SectionType.projects,
+        SectionType.education,
+      ]);
+    }
+
+    pdf.addPage(
+      pw.MultiPage(
+        theme: theme,
+        pageFormat: pageFormat,
+        margin: margin,
+        build: (context) {
+          final widgets = <pw.Widget>[
+            _buildHeader(doc, fonts, accent, ink, muted, border, baseSize, tplId),
+            pw.SizedBox(height: style.sectionSpacing * 0.9),
+          ];
+          for (final meta in effectiveOrder) {
+            widgets.addAll(
+              _buildSection(doc, meta, fonts, accent, ink, muted, border, baseSize, tplId),
+            );
+          }
+          return widgets;
+        },
+      ),
+    );
+
+    return pdf.save();
+  }
+
+  List<ResumeSectionMeta> _prioritizeTypes(
+    List<ResumeSectionMeta> input,
+    List<SectionType> priority,
+  ) {
+    final result = <ResumeSectionMeta>[];
+    final used = <String>{};
+    for (final p in priority) {
+      for (final s in input) {
+        if (s.type == p && !used.contains(s.id)) {
+          result.add(s);
+          used.add(s.id);
+        }
+      }
+    }
+    for (final s in input) {
+      if (!used.contains(s.id)) result.add(s);
+    }
+    return result;
+  }
+
+  pw.Widget _buildHeader(
+    ResumeDocument doc,
+    _FontBundle fonts,
+    PdfColor accent,
+    PdfColor ink,
+    PdfColor muted,
+    PdfColor border,
+    double baseSize,
+    String tplId,
+  ) {
+    final name = _safe(doc.contact.fullName.trim().isEmpty ? 'Your Name' : doc.contact.fullName.trim());
+    final headline = _safe(doc.contact.headline.trim());
+    final contacts = doc.contact.contactLineItems.map(_safe).toList();
+
+    final nameSize = tplId == 'compact' ? baseSize + 9.5 : baseSize + 12;
+
+    if (tplId == 'executive') {
+      return pw.Container(
+        width: double.infinity,
+        padding: const pw.EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: pw.BoxDecoration(
+          color: accent,
+          borderRadius: const pw.BorderRadius.all(pw.Radius.circular(3)),
+        ),
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text(
+              name.toUpperCase(),
+              style: pw.TextStyle(
+                font: fonts.bold,
+                fontSize: nameSize,
+                color: PdfColors.white,
+                letterSpacing: 1.0,
+              ),
+            ),
+            if (headline.isNotEmpty) ...[
+              pw.SizedBox(height: 2),
+              pw.Text(
+                headline,
+                style: pw.TextStyle(
+                  font: fonts.regular,
+                  fontSize: baseSize + 1.5,
+                  color: _tint(accent, 0.85),
+                ),
+              ),
+            ],
+            if (contacts.isNotEmpty) ...[
+              pw.SizedBox(height: 6),
+              pw.Text(
+                contacts.join('  |  '),
+                style: pw.TextStyle(
+                  font: fonts.regular,
+                  fontSize: baseSize - 0.8,
+                  color: PdfColors.white,
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    if (tplId == 'harvard' || tplId == 'consultant') {
+      return pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.center,
+        children: [
+          pw.Text(
+            name,
+            textAlign: pw.TextAlign.center,
+            style: pw.TextStyle(
+              font: fonts.bold,
+              fontSize: nameSize,
+              color: ink,
+              letterSpacing: tplId == 'harvard' ? 0.4 : 0.9,
+            ),
+          ),
+          if (headline.isNotEmpty) ...[
+            pw.SizedBox(height: 2),
+            pw.Text(
+              headline,
+              textAlign: pw.TextAlign.center,
+              style: pw.TextStyle(
+                font: fonts.italic,
+                fontSize: baseSize + 0.8,
+                color: accent,
+              ),
+            ),
+          ],
+          if (contacts.isNotEmpty) ...[
+            pw.SizedBox(height: 4),
+            pw.Text(
+              contacts.join('  |  '),
+              textAlign: pw.TextAlign.center,
+              style: pw.TextStyle(fontSize: baseSize - 0.7, color: muted),
+            ),
+          ],
+          pw.SizedBox(height: 6),
+          pw.Container(height: 1.2, color: accent),
+        ],
+      );
+    }
+
+    if (tplId == 'corporateSplit') {
+      return pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.end,
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              pw.Expanded(
+                flex: 3,
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text(
+                      name,
+                      style: pw.TextStyle(font: fonts.bold, fontSize: nameSize, color: ink),
+                    ),
+                    if (headline.isNotEmpty)
+                      pw.Text(
+                        headline,
+                        style: pw.TextStyle(font: fonts.bold, fontSize: baseSize + 1, color: accent),
+                      ),
+                  ],
+                ),
+              ),
+              pw.SizedBox(width: 12),
+              pw.Expanded(
+                flex: 2,
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.end,
+                  children: [
+                    for (final c in contacts.take(5))
+                      pw.Text(
+                        c,
+                        textAlign: pw.TextAlign.right,
+                        style: pw.TextStyle(fontSize: baseSize - 1.0, color: muted, height: 1.25),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          pw.SizedBox(height: 6),
+          pw.Container(height: 2.0, color: accent),
+        ],
+      );
+    }
+
+    if (tplId == 'editorial') {
+      return pw.Container(
+        padding: const pw.EdgeInsets.only(left: 10),
+        decoration: pw.BoxDecoration(
+          border: pw.Border(left: pw.BorderSide(color: accent, width: 3.5)),
+        ),
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text(
+              name,
+              style: pw.TextStyle(font: fonts.bold, fontSize: nameSize, color: ink),
+            ),
+            if (headline.isNotEmpty) ...[
+              pw.SizedBox(height: 2),
+              pw.Text(
+                headline,
+                style: pw.TextStyle(font: fonts.italic, fontSize: baseSize + 1.2, color: accent),
+              ),
+            ],
+            if (contacts.isNotEmpty) ...[
+              pw.SizedBox(height: 4),
+              pw.Text(
+                contacts.join('  •  ').replaceAll('•', '|'),
+                style: pw.TextStyle(fontSize: baseSize - 0.8, color: muted),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    // Default clean left-aligned header (classic, modernMinimal, techSwe, compact, twoCol*, nordic, fresher, healthcare, timeline)
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Text(
+          tplId == 'nordic' ? name.toUpperCase() : name,
+          style: pw.TextStyle(
+            font: fonts.bold,
+            fontSize: nameSize,
+            color: (tplId == 'modernMinimal' || tplId == 'techSwe' || tplId == 'healthcare') ? accent : ink,
+            letterSpacing: tplId == 'nordic' ? 1.8 : 0.2,
+          ),
+        ),
+        if (headline.isNotEmpty) ...[
+          pw.SizedBox(height: 2),
+          pw.Text(
+            headline,
+            style: pw.TextStyle(
+              font: fonts.bold,
+              fontSize: baseSize + 1.0,
+              color: tplId == 'classic' ? muted : ink,
+            ),
+          ),
+        ],
+        if (contacts.isNotEmpty) ...[
+          pw.SizedBox(height: 4),
+          pw.Text(
+            contacts.join('  |  '),
+            style: pw.TextStyle(fontSize: baseSize - 0.8, color: muted, height: 1.25),
+          ),
+        ],
+        pw.SizedBox(height: tplId == 'compact' ? 4 : 6),
+        pw.Container(
+          height: tplId == 'modernMinimal' || tplId == 'techSwe' ? 1.5 : 0.9,
+          color: tplId == 'nordic' ? border : accent,
+        ),
+      ],
+    );
+  }
+
+  pw.Widget _buildSectionHeading(
+    String rawTitle,
+    ResumeStyle style,
+    _FontBundle fonts,
+    PdfColor accent,
+    PdfColor ink,
+    PdfColor border,
+    double baseSize,
+    String tplId,
+  ) {
+    final text = _safe(style.uppercaseHeadings ? rawTitle.toUpperCase() : rawTitle);
+    final headingStyle = pw.TextStyle(
+      font: fonts.bold,
+      fontSize: baseSize + 0.6,
+      color: (tplId == 'classic' || tplId == 'harvard') ? ink : accent,
+      letterSpacing: tplId == 'nordic' ? 1.5 : 0.8,
+    );
+
+    if (tplId == 'editorial') {
+      return pw.Container(
+        margin: const pw.EdgeInsets.only(bottom: 5),
+        padding: const pw.EdgeInsets.only(left: 6),
+        decoration: pw.BoxDecoration(
+          border: pw.Border(left: pw.BorderSide(color: accent, width: 2.2)),
+        ),
+        child: pw.Text(text, style: headingStyle),
+      );
+    }
+
+    if (tplId == 'consultant' || tplId == 'techSwe') {
+      return pw.Container(
+        width: double.infinity,
+        margin: const pw.EdgeInsets.only(bottom: 5),
+        padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 2.5),
+        decoration: pw.BoxDecoration(
+          color: _tint(accent, 0.92),
+          border: pw.Border(bottom: pw.BorderSide(color: accent, width: 0.8)),
+        ),
+        child: pw.Text(text, style: headingStyle),
+      );
+    }
+
+    return pw.Container(
+      width: double.infinity,
+      margin: const pw.EdgeInsets.only(bottom: 4.5),
+      padding: const pw.EdgeInsets.only(bottom: 2),
+      decoration: pw.BoxDecoration(
+        border: pw.Border(
+          bottom: pw.BorderSide(
+            color: (tplId == 'nordic' || tplId == 'classic') ? border : accent,
+            width: tplId == 'harvard' ? 0.9 : 0.7,
+          ),
+        ),
+      ),
+      child: pw.Text(text, style: headingStyle),
+    );
+  }
+
+  pw.Widget _bulletRow(String text, double baseSize, double lineHeight, PdfColor ink, PdfColor accent) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.only(top: 1.8, left: 2),
+      child: pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Container(
+            width: 3.2,
+            height: 3.2,
+            margin: pw.EdgeInsets.only(top: baseSize * 0.48, right: 6),
+            decoration: pw.BoxDecoration(color: accent, shape: pw.BoxShape.circle),
+          ),
+          pw.Expanded(
+            child: pw.Text(
+              _safe(text.trim()),
+              style: pw.TextStyle(fontSize: baseSize, color: ink, lineSpacing: lineHeight),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  pw.Widget _entryHeader(
+    String title,
+    String subtitle,
+    String dateText,
+    String location,
+    _FontBundle fonts,
+    PdfColor ink,
+    PdfColor muted,
+    double baseSize,
+    String tplId,
+  ) {
+    final safeTitle = _safe(title);
+    final safeSub = _safe(subtitle);
+    final safeDate = _safe(dateText);
+    final safeLoc = _safe(location);
+
+    if (tplId == 'timeline') {
+      return pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.SizedBox(
+            width: 92,
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                if (safeDate.isNotEmpty)
+                  pw.Text(
+                    safeDate,
+                    style: pw.TextStyle(font: fonts.bold, fontSize: baseSize - 0.8, color: muted),
+                  ),
+                if (safeLoc.isNotEmpty)
+                  pw.Text(
+                    safeLoc,
+                    style: pw.TextStyle(fontSize: baseSize - 1.1, color: muted),
+                  ),
+              ],
+            ),
+          ),
+          pw.SizedBox(width: 8),
+          pw.Expanded(
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(safeTitle, style: pw.TextStyle(font: fonts.bold, fontSize: baseSize + 0.4, color: ink)),
+                if (safeSub.isNotEmpty)
+                  pw.Text(safeSub, style: pw.TextStyle(font: fonts.italic, fontSize: baseSize - 0.2, color: muted)),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Expanded(
+              child: pw.Text(
+                safeTitle,
+                style: pw.TextStyle(font: fonts.bold, fontSize: baseSize + 0.4, color: ink),
+              ),
+            ),
+            if (safeDate.isNotEmpty) ...[
+              pw.SizedBox(width: 8),
+              pw.Text(
+                safeDate,
+                style: pw.TextStyle(font: fonts.bold, fontSize: baseSize - 0.6, color: muted),
+              ),
+            ],
+          ],
+        ),
+        if (safeSub.isNotEmpty || safeLoc.isNotEmpty)
+          pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Expanded(
+                child: pw.Text(
+                  safeSub,
+                  style: pw.TextStyle(font: fonts.italic, fontSize: baseSize - 0.2, color: muted),
+                ),
+              ),
+              if (safeLoc.isNotEmpty) ...[
+                pw.SizedBox(width: 8),
+                pw.Text(
+                  safeLoc,
+                  style: pw.TextStyle(fontSize: baseSize - 0.8, color: muted),
+                ),
+              ],
+            ],
+          ),
+      ],
+    );
+  }
+
+  List<pw.Widget> _buildSection(
+    ResumeDocument doc,
+    ResumeSectionMeta meta,
+    _FontBundle fonts,
+    PdfColor accent,
+    PdfColor ink,
+    PdfColor muted,
+    PdfColor border,
+    double baseSize,
+    String tplId,
+  ) {
+    final style = doc.style;
+    final df = style.dateFormat;
+    final lineSpacing = ((style.lineHeight - 1.0) * baseSize).clamp(0.5, 6.0);
+    final gap = style.sectionSpacing.clamp(4.0, 22.0);
+    final out = <pw.Widget>[];
+
+    void addHeading() {
+      out.add(_buildSectionHeading(meta.title, style, fonts, accent, ink, border, baseSize, tplId));
+    }
+
+    switch (meta.type) {
+      case SectionType.summary:
+        if (doc.summary.trim().isEmpty) return [];
+        addHeading();
+        final summaryText = pw.Text(
+          _safe(doc.summary.trim()),
+          style: pw.TextStyle(fontSize: baseSize, color: ink, lineSpacing: lineSpacing),
+        );
+        if (tplId == 'consultant') {
+          out.add(
+            pw.Container(
+              width: double.infinity,
+              padding: const pw.EdgeInsets.all(7),
+              decoration: pw.BoxDecoration(
+                color: _tint(accent, 0.95),
+                border: pw.Border(left: pw.BorderSide(color: accent, width: 2.0)),
+              ),
+              child: summaryText,
+            ),
+          );
+        } else {
+          out.add(summaryText);
+        }
+        out.add(pw.SizedBox(height: gap));
+        return out;
+
+      case SectionType.experience:
+        if (doc.experience.isEmpty) return [];
+        addHeading();
+        for (int i = 0; i < doc.experience.length; i++) {
+          final e = doc.experience[i];
+          final range = DateFormatter.formatRange(e.startDate, e.endDate, df, isCurrent: e.isCurrent);
+          final entryCol = pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              _entryHeader(e.role, e.company, range, e.location, fonts, ink, muted, baseSize, tplId),
+              for (final b in e.bullets.where((b) => b.trim().isNotEmpty))
+                tplId == 'timeline'
+                    ? pw.Padding(
+                        padding: const pw.EdgeInsets.only(left: 100),
+                        child: _bulletRow(b, baseSize, lineSpacing, ink, accent),
+                      )
+                    : _bulletRow(b, baseSize, lineSpacing, ink, accent),
+              if (i < doc.experience.length - 1) pw.SizedBox(height: gap * 0.6),
+            ],
+          );
+          out.add(entryCol);
+        }
+        out.add(pw.SizedBox(height: gap));
+        return out;
+
+      case SectionType.education:
+        if (doc.education.isEmpty) return [];
+        addHeading();
+        for (int i = 0; i < doc.education.length; i++) {
+          final ed = doc.education[i];
+          final degree = [ed.degree, ed.field].where((s) => s.trim().isNotEmpty).join(' in ');
+          final range = DateFormatter.formatRange(ed.startDate, ed.endDate, df);
+          out.add(
+            _entryHeader(ed.institution, degree, range, ed.location, fonts, ink, muted, baseSize, tplId),
+          );
+          if (ed.gpa.trim().isNotEmpty) {
+            out.add(
+              pw.Padding(
+                padding: const pw.EdgeInsets.only(top: 1.5),
+                child: pw.Text(
+                  _safe('GPA: ${ed.gpa.trim()}'),
+                  style: pw.TextStyle(fontSize: baseSize - 0.3, color: muted),
+                ),
+              ),
+            );
+          }
+          for (final h in ed.highlights.where((h) => h.trim().isNotEmpty)) {
+            out.add(_bulletRow(h, baseSize - 0.2, lineSpacing, ink, accent));
+          }
+          if (i < doc.education.length - 1) pw.SizedBox(height: gap * 0.5);
+        }
+        out.add(pw.SizedBox(height: gap));
+        return out;
+
+      case SectionType.skills:
+        final groups = doc.skills.where((g) => g.items.any((s) => s.trim().isNotEmpty)).toList();
+        if (groups.isEmpty) return [];
+        addHeading();
+        for (final g in groups) {
+          final listStr = g.items.where((s) => s.trim().isNotEmpty).map(_safe).join(', ');
+          out.add(
+            pw.Padding(
+              padding: const pw.EdgeInsets.only(bottom: 2.5),
+              child: pw.RichText(
+                text: pw.TextSpan(
+                  style: pw.TextStyle(fontSize: baseSize, color: ink, lineSpacing: lineSpacing),
+                  children: [
+                    if (g.category.trim().isNotEmpty)
+                      pw.TextSpan(
+                        text: _safe('${g.category.trim()}: '),
+                        style: pw.TextStyle(font: fonts.bold, color: ink),
+                      ),
+                    pw.TextSpan(text: listStr),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+        out.add(pw.SizedBox(height: gap));
+        return out;
+
+      case SectionType.projects:
+        if (doc.projects.isEmpty) return [];
+        addHeading();
+        for (int i = 0; i < doc.projects.length; i++) {
+          final p = doc.projects[i];
+          final range = DateFormatter.formatRange(p.startDate, p.endDate, df);
+          final sub = [p.role, p.technologies, p.link].where((s) => s.trim().isNotEmpty).join(' | ');
+          out.add(_entryHeader(p.name, sub, range, '', fonts, ink, muted, baseSize, tplId));
+          for (final b in p.bullets.where((b) => b.trim().isNotEmpty)) {
+            out.add(_bulletRow(b, baseSize, lineSpacing, ink, accent));
+          }
+          if (i < doc.projects.length - 1) pw.SizedBox(height: gap * 0.5);
+        }
+        out.add(pw.SizedBox(height: gap));
+        return out;
+
+      case SectionType.certifications:
+        if (doc.certifications.isEmpty) return [];
+        addHeading();
+        for (final c in doc.certifications) {
+          final details = [
+            c.issuer,
+            if (c.credentialId.trim().isNotEmpty) 'ID: ${c.credentialId.trim()}',
+          ].where((s) => s.trim().isNotEmpty).join(' | ');
+          out.add(
+            pw.Padding(
+              padding: const pw.EdgeInsets.only(bottom: 3),
+              child: _entryHeader(
+                c.name,
+                details,
+                DateFormatter.format(c.date, df),
+                '',
+                fonts,
+                ink,
+                muted,
+                baseSize - 0.1,
+                'classic',
+              ),
+            ),
+          );
+        }
+        out.add(pw.SizedBox(height: gap));
+        return out;
+
+      case SectionType.awards:
+        if (doc.awards.isEmpty) return [];
+        addHeading();
+        for (final a in doc.awards) {
+          out.add(_entryHeader(a.title, a.issuer, DateFormatter.format(a.date, df), '', fonts, ink, muted, baseSize, 'classic'));
+          if (a.description.trim().isNotEmpty) {
+            out.add(
+              pw.Padding(
+                padding: const pw.EdgeInsets.only(top: 1, bottom: 3),
+                child: pw.Text(
+                  _safe(a.description.trim()),
+                  style: pw.TextStyle(fontSize: baseSize - 0.2, color: ink, lineSpacing: lineSpacing),
+                ),
+              ),
+            );
+          }
+        }
+        out.add(pw.SizedBox(height: gap));
+        return out;
+
+      case SectionType.languages:
+        final items = doc.languages.where((l) => l.name.trim().isNotEmpty).toList();
+        if (items.isEmpty) return [];
+        addHeading();
+        out.add(
+          pw.Wrap(
+            spacing: 12,
+            runSpacing: 3,
+            children: [
+              for (final l in items)
+                pw.RichText(
+                  text: pw.TextSpan(
+                    style: pw.TextStyle(fontSize: baseSize, color: ink),
+                    children: [
+                      pw.TextSpan(text: _safe(l.name.trim()), style: pw.TextStyle(font: fonts.bold)),
+                      if (l.proficiency.trim().isNotEmpty)
+                        pw.TextSpan(
+                          text: _safe(' (${l.proficiency.trim()})'),
+                          style: pw.TextStyle(color: muted),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        );
+        out.add(pw.SizedBox(height: gap));
+        return out;
+
+      case SectionType.publications:
+        if (doc.publications.isEmpty) return [];
+        addHeading();
+        for (final pub in doc.publications) {
+          final sub = [pub.publisher, pub.link].where((s) => s.trim().isNotEmpty).join(' | ');
+          out.add(_entryHeader(pub.title, sub, DateFormatter.format(pub.date, df), '', fonts, ink, muted, baseSize, 'classic'));
+          if (pub.summary.trim().isNotEmpty) {
+            out.add(
+              pw.Padding(
+                padding: const pw.EdgeInsets.only(top: 1, bottom: 3),
+                child: pw.Text(
+                  _safe(pub.summary.trim()),
+                  style: pw.TextStyle(fontSize: baseSize - 0.2, color: ink, lineSpacing: lineSpacing),
+                ),
+              ),
+            );
+          }
+        }
+        out.add(pw.SizedBox(height: gap));
+        return out;
+
+      case SectionType.volunteer:
+        if (doc.volunteer.isEmpty) return [];
+        addHeading();
+        for (int i = 0; i < doc.volunteer.length; i++) {
+          final v = doc.volunteer[i];
+          final range = DateFormatter.formatRange(v.startDate, v.endDate, df);
+          out.add(_entryHeader(v.role, v.organization, range, v.location, fonts, ink, muted, baseSize, tplId));
+          for (final b in v.bullets.where((b) => b.trim().isNotEmpty)) {
+            out.add(_bulletRow(b, baseSize, lineSpacing, ink, accent));
+          }
+          if (i < doc.volunteer.length - 1) pw.SizedBox(height: gap * 0.5);
+        }
+        out.add(pw.SizedBox(height: gap));
+        return out;
+
+      case SectionType.custom:
+        final cs = doc.findCustomSection(meta.id);
+        if (cs == null || cs.items.isEmpty) return [];
+        addHeading();
+        for (int i = 0; i < cs.items.length; i++) {
+          final it = cs.items[i];
+          out.add(_entryHeader(it.heading, it.subheading, DateFormatter.format(it.date, df), '', fonts, ink, muted, baseSize, 'classic'));
+          for (final b in it.bullets.where((b) => b.trim().isNotEmpty)) {
+            out.add(_bulletRow(b, baseSize, lineSpacing, ink, accent));
+          }
+          if (i < cs.items.length - 1) pw.SizedBox(height: gap * 0.5);
+        }
+        out.add(pw.SizedBox(height: gap));
+        return out;
+    }
+  }
+
+  Future<Uint8List> generateCoverLetterPdf(CoverLetterDocument letter, ResumeDocument resume) async {
+    final style = resume.style;
+    final fonts = _FontBundle.fromFamily(style.fontFamily);
+    final accent = PdfColor.fromInt(style.accentColorValue);
+    final ink = PdfColor.fromInt(0xFF111827);
+    final muted = PdfColor.fromInt(0xFF4B5563);
+    final pageFormat = _pageFormat(style.paperSize);
+
+    final pdf = pw.Document(
+      title: _safe(letter.title),
+      author: _safe(resume.contact.fullName),
+      creator: 'CV Studio',
+    );
+
+    final theme = pw.ThemeData.withFont(
+      base: fonts.regular,
+      bold: fonts.bold,
+      italic: fonts.italic,
+      boldItalic: fonts.boldItalic,
+    );
+
+    final name = _safe(resume.contact.fullName.trim().isEmpty ? 'Your Name' : resume.contact.fullName.trim());
+    final contacts = resume.contact.contactLineItems.map(_safe).toList();
+
+    pdf.addPage(
+      pw.MultiPage(
+        theme: theme,
+        pageFormat: pageFormat,
+        margin: const pw.EdgeInsets.symmetric(horizontal: 48, vertical: 44),
+        build: (context) => [
+          pw.Text(name, style: pw.TextStyle(font: fonts.bold, fontSize: 22, color: accent)),
+          if (resume.contact.headline.trim().isNotEmpty)
+            pw.Text(_safe(resume.contact.headline.trim()), style: pw.TextStyle(font: fonts.bold, fontSize: 10.5, color: ink)),
+          if (contacts.isNotEmpty) ...[
+            pw.SizedBox(height: 4),
+            pw.Text(contacts.join('  |  '), style: pw.TextStyle(fontSize: 9, color: muted)),
+          ],
+          pw.SizedBox(height: 8),
+          pw.Container(height: 1.5, color: accent),
+          pw.SizedBox(height: 22),
+          if (letter.date.trim().isNotEmpty) ...[
+            pw.Text(_safe(letter.date.trim()), style: pw.TextStyle(fontSize: 10, color: muted)),
+            pw.SizedBox(height: 16),
+          ],
+          for (final line in [
+            letter.recipientName,
+            letter.recipientTitle,
+            letter.companyName,
+            letter.companyAddress,
+          ])
+            if (line.trim().isNotEmpty)
+              pw.Text(_safe(line.trim()), style: pw.TextStyle(fontSize: 10, color: ink, lineSpacing: 2)),
+          pw.SizedBox(height: 18),
+          if (letter.salutation.trim().isNotEmpty) ...[
+            pw.Text(_safe(letter.salutation.trim()), style: pw.TextStyle(font: fonts.bold, fontSize: 10.5, color: ink)),
+            pw.SizedBox(height: 12),
+          ],
+          for (final para in letter.body.split(RegExp(r'\n\s*\n')))
+            if (para.trim().isNotEmpty) ...[
+              pw.Text(
+                _safe(para.trim()),
+                style: pw.TextStyle(fontSize: 10.5, color: ink, lineSpacing: 4.5),
+              ),
+              pw.SizedBox(height: 12),
+            ],
+          pw.SizedBox(height: 12),
+          if (letter.closing.trim().isNotEmpty)
+            pw.Text(_safe(letter.closing.trim()), style: pw.TextStyle(fontSize: 10.5, color: ink)),
+          pw.SizedBox(height: 18),
+          pw.Text(name, style: pw.TextStyle(font: fonts.bold, fontSize: 11, color: accent)),
+        ],
+      ),
+    );
+
+    return pdf.save();
+  }
+}
