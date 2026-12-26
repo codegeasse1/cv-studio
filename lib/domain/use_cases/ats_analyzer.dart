@@ -105,7 +105,7 @@ class AtsAnalyzer {
       issues.add(const AtsIssue(
         title: 'Weak or missing summary',
         detail: 'Write a 2–3 line summary (60–350 characters) highlighting your target role and top impact.',
-        severity: doc.summary.trim().isEmpty ? AtsSeverity.warning : AtsSeverity.warning,
+        severity: AtsSeverity.warning,
         category: 'Sections',
       ));
     }

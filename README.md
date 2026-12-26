@@ -1,69 +1,66 @@
-# CV Studio — ATS-Friendly Resume & Cover Letter Builder
+# CV Studio — ATS Resume & Cover Letter Builder
 
-A cross-platform Flutter app (Android, Web, Desktop) for building clean, ATS-friendly resumes and matching cover letters — **100% local-first** with zero login required.
+Build a clean, professional resume that gets past Applicant Tracking Systems (ATS) — and a matching cover letter — right from your phone or computer.
 
-## Features
+CV Studio is free and private: no account, no login, and your documents never leave your device unless you export or share them yourself.
 
-- **15 ATS-Safe Templates** with instant 1-click switching (zero data loss):
-  Classic Single, Harvard Academic, Modern Minimal, Tech / SWE, Executive, Compact 1-Page, Clean Two-Column (Right & Left Sidebar), Nordic Clean, Corporate Split Header, Entry-Level / Fresher, Consultant / MBB, Editorial Accent, Healthcare / Clinical, and Slate Timeline.
-- **12 Structured Sections + Custom Sections**:
-  Personal Info & Links, Summary, Work Experience, Education, Skills (grouped), Projects, Certifications, Awards, Languages, Publications, Volunteer, and unlimited Custom Sections. Drag-and-drop section & entry reordering, show/hide toggles, and custom section headings.
-- **Design Studio Controls**:
-  Font family (Sans / Serif / Mono — offline standard PDF fonts for guaranteed ATS text extraction), font size, line height, margins, section spacing, accent color swatches + custom hex, date format switcher, A4 / US Letter, and 1-page compact preset.
-- **Live Preview & Exports**:
-  - True vector, text-selectable **PDF export & print** (`pdf` + `printing`)
-  - Offline pure-Dart **DOCX (Word) export** (`archive` OOXML builder)
-  - **JSON backup & import** (restore full workspace or single resume)
-  - **Plain-text / ATS-parse preview** (exact reading order an ATS sees, copyable/exportable)
-- **Built-in ATS Health Checker & JD Keyword Matcher**:
-  Rule-based audit (contact completeness, standard headings, action verbs, quantified metrics, length, keyword balance) + paste a Job Description to see matched/missing keywords and match %.
-- **Matching Cover Letter Builder**:
-  Synced automatically with your active resume's header, accent color, typography, and paper size — exports to PDF, DOCX, and plain text.
-- **BYO-Key AI Writer (Optional)**:
-  Works locally with your own **Gemini API key** (default) or any **OpenAI-compatible endpoint** to rewrite bullets with impact/metrics, draft professional summaries, tailor for a job description, or generate cover letters. Keys stay on your device only.
-- **Adaptive Material 3 UI**:
-  Light & Dark mode, bottom navigation on phone, NavigationRail + live split-screen Editor/Preview on tablet, desktop, and web.
+## Download
 
-## Getting Started
+**Android**
 
-```bash
-flutter pub get
-flutter analyze
-flutter test
-flutter run
-```
+Download the latest APK from the [Releases page](https://github.com/codegeasse1/cv-studio/releases), transfer it to your phone, and tap the file to install. On most phones you will need to allow installs from your browser or file manager the first time.
 
-> If you want to generate desktop runner folders (`linux/`, `macos/`, `windows/`) or regenerate Gradle wrappers for your local SDK version, run:
-> ```bash
-> flutter create .
-> ```
-> (This preserves `lib/`, `test/`, and `pubspec.yaml`.)
+**Windows**
 
-## Project Structure
+Download `CVStudio-Windows-x64-v1.0.0.zip` (or the latest version) from the [Releases page](https://github.com/codegeasse1/cv-studio/releases), extract it anywhere, and double-click `cv_studio.exe`. Because the app is not code-signed, Windows SmartScreen may show a warning — choose **More info → Run anyway**.
 
-```text
-lib/
-├── main.dart
-├── domain/
-│   ├── models/          # Immutable resume, cover letter, template, ATS & AI models
-│   └── use_cases/       # Sample data, ATS analyzer, plain-text exporter, date formatter
-├── data/
-│   ├── services/        # Local storage, PDF, DOCX (OOXML), AI client, export/import
-│   └── repositories/    # StudioRepository single source of truth
-└── ui/
-    ├── core/            # Material 3 theme & shared widgets
-    └── features/        # studio, editor, templates, preview, ats, cover_letter, settings
-```
+## What you can do
+
+- **Create resumes with 15 ATS-safe templates** — from classic and executive styles to tech, healthcare, academic, and compact one-page designs. Switch templates with one tap; your content is never lost.
+- **Edit 12 structured sections** — summary, experience, education, skills, projects, certifications, awards, languages, publications, volunteer work, plus your own custom sections. Reorder sections and entries by dragging, and hide any section you don't need.
+- **Make it yours** — choose font style and size, line spacing, margins, accent color, A4 or US Letter paper, and date format. A one-page compact preset is built in.
+- **See a live preview** — exactly how your resume will look on paper, updating as you type.
+- **Check your ATS score** — a built-in checker reviews contact details, headings, action verbs, quantified achievements, and overall length, and tells you what to fix. You can also paste a job description to see which keywords you match and which are missing.
+- **Write a matching cover letter** — automatically styled to look like your resume, with the same colors and fonts.
+- **Export anywhere** — save your resume and cover letter as PDF (text-selectable, ready to upload to job portals), DOCX for Word, plain text, or a JSON backup you can import later on any device.
+
+## Getting started
+
+1. Add your details — the sample resume shows you how each section works.
+2. Pick a template you like.
+3. Run the ATS checker and fix anything it flags.
+4. Export as PDF and apply.
+
+Your work is saved automatically on your device, so you can close the app and continue later.
+
+## Optional: AI writing help
+
+If you want a hand polishing your wording, you can add your own Gemini API key (or any OpenAI-compatible endpoint) in Settings to rewrite bullets, draft summaries, tailor your resume to a job post, and generate cover letters. This is completely optional — everything else works offline. Your key stays only on your device, and requests go directly from your device to the provider you choose, only when you tap an AI button.
 
 ## Privacy
 
-- Zero tracking, zero accounts, zero cloud database.
-- All resumes, cover letters, and optional API keys are stored locally using `shared_preferences`.
-- API requests are made only when you tap an AI action button and go directly from your device to your configured AI provider.
+- No accounts, no tracking, no cloud storage.
+- Resumes, cover letters, and settings are stored locally on your device.
+- Nothing is uploaded anywhere unless you export/share a file yourself, or choose to use the optional AI features with your own key.
 
-## Release Builds (GitHub Actions — APK + Windows EXE)
+## For developers
 
-- Every push to `main` builds the Android APKs and the Windows build; the run's artifacts are downloadable from the **Actions** tab.
-- Push a tag matching the pubspec version (e.g. `v1.0.0`) to attach the builds to a GitHub Release: `CVStudio-v1.0.0.apk` (universal), `CVStudio-arm64-v1.0.0.apk`, `CVStudio-armv7-v1.0.0.apk`, and `CVStudio-Windows-x64-v1.0.0.zip` (contains `cv_studio.exe` — extract the zip and run the exe from the extracted folder).
-- This repo intentionally does not commit the `windows/` runner or the Gradle wrapper. CI generates them from throwaway Flutter projects (3.24.5 for the Android Gradle wrapper, matching the committed `android/` scaffold; latest stable for the Windows runner, whose template targets current Visual Studio versions) and copies only the wrapper / `windows/` folder in — `lib/`, `test/`, `pubspec.yaml`, and the `com.cvstudio.app` application id are untouched.
-- Release APKs use the committed `keystore/release.jks` (hobby signing key, same key as the author's other apps) so updates install cleanly over previous versions. For a production release, move the keystore passwords to GitHub Secrets and sign from there.
+CV Studio is built with Flutter (Kotlin/Android and Windows desktop).
+
+```bash
+flutter pub get
+flutter run
+```
+
+Run `flutter create .` once after cloning to generate the platform folders (`windows/`, Gradle wrapper, etc.) for your local Flutter SDK — your `lib/` code and `pubspec.yaml` are preserved.
+
+## FAQ
+
+**Is CV Studio free?**
+Yes — there are no accounts, subscriptions, or paywalled exports.
+
+**Does it work offline?**
+Yes. Everything works offline except the optional AI writer, which needs your own API key and an internet connection.
+
+**Which devices are supported?**
+Android 5.0 and newer, and 64-bit Windows 10/11.
