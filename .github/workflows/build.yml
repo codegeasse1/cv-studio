@@ -52,6 +52,11 @@ jobs:
           cp "$RUNNER_TEMP/gen/android/gradlew" "$RUNNER_TEMP/gen/android/gradlew.bat" android/
           cp "$RUNNER_TEMP/gen/android/gradle/wrapper/"* android/gradle/wrapper/
           chmod +x android/gradlew
+          # 'flutter create' may stamp the wrapper with the runner's system
+          # Gradle (8.3 here), but AGP 8.3.0 needs Gradle >= 8.4 (8.6 is the
+          # version AGP 8.3 was tested with). Pin it deterministically.
+          sed -i 's|gradle-[0-9.]*-bin.zip|gradle-8.6-bin.zip|; s|gradle-[0-9.]*-all.zip|gradle-8.6-bin.zip|' android/gradle/wrapper/gradle-wrapper.properties
+          grep distributionUrl android/gradle/wrapper/gradle-wrapper.properties
 
       - name: Install dependencies
         run: flutter pub get
@@ -94,10 +99,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Flutter 3.24.5
+      # Latest stable Flutter: the 3.24.5 template hardcodes the
+      # "Visual Studio 16 2019" CMake generator, which no longer exists on
+      # current windows-latest runners (VS2022/VS2026 only). A current SDK
+      # generates a runner matching the installed Visual Studio.
+      - name: Set up Flutter (latest stable)
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.5'
           channel: stable
           cache: true
 
